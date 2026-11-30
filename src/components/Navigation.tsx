@@ -1,7 +1,4 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import logoIRM from "@/assets/logo-imr-gris.png";
-import logoAC from "@/assets/logo-ac-recicladores.png";
-import { Button } from "@/components/ui/button";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 
 interface NavigationProps {
@@ -35,10 +32,6 @@ const Navigation = ({ showBell }: NavigationProps) => {
     <nav className="sticky top-0 z-50 bg-nav text-nav-foreground"
       style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
       <div className="max-w-7xl mx-auto px-5 min-h-12 flex flex-wrap items-center justify-between gap-2 py-1">
-        <Link to="/" aria-label="IRM Circular Intelligence, ir al inicio" className="flex items-center gap-2 rounded-md bg-card p-1 shrink-0">
-          <img src={logoIRM} alt="IRM Circular Intelligence" className="h-9 w-auto object-contain" />
-          <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-9 w-auto object-contain" />
-        </Link>
         <div className="flex flex-wrap items-center h-full">
           {links.map(l => {
             const isActive = location.pathname === l.to;
