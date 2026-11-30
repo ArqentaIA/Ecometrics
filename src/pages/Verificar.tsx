@@ -48,151 +48,124 @@ const Verificar = () => {
 
   const params = result?.parametros_json as Record<string, any> | null;
 
+  const TIPOS: Record<string, string> = {
+    corporativo: "Corporativo / ESG",
+    regulatorio: "Regulatorio / Auditoría",
+    comercial: "Comercial / Proveedores",
+    interno: "Interno / Operativo",
+    dashboard_export: "Exportación CSV",
+    reporte_visual: "Reporte visual",
+  };
+
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: "linear-gradient(180deg, #f0f7f0 0%, #e8f5e9 50%, #f5f5f5 100%)" }}>
-      {/* Header */}
-      <header className="w-full border-b" style={{ borderColor: "#c8e6c9", background: "rgba(255,255,255,0.85)", backdropFilter: "blur(8px)" }}>
-        <div className="max-w-2xl mx-auto px-6 py-4 flex items-center gap-4">
-          <img src={logoImrGris} alt="IRM Circular Intelligence" className="h-10 w-auto" />
-          <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-12 w-auto" />
-          <div>
-            <h1 className="text-sm font-bold tracking-tight text-gray-800 uppercase">IRM Circular Intelligence</h1>
-            <p className="text-[10px] text-gray-500">Sistema de Integridad Documental</p>
+    <div className="min-h-screen flex flex-col">
+      <header className="bg-card border-b border-border">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <img src={logoImrGris} alt="IRM" className="h-10 w-auto object-contain" />
+            <span className="hidden sm:block pl-3 border-l border-border text-[13px] font-medium text-muted-foreground">Circular Intelligence</span>
           </div>
+          <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-9 w-auto object-contain" />
         </div>
       </header>
+      <div className="h-1.5 bg-nav" />
 
-      {/* Main */}
-      <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-lg">
-          <div className="text-center mb-6">
-            <h2 className="text-xl font-bold text-gray-800 mb-1">Verificación de Reporte</h2>
-            <p className="text-xs text-gray-500">Consulte el registro de un reporte emitido por IRM Circular Intelligence y la integridad de sus datos</p>
-          </div>
-
-          <div className="rounded-xl bg-white p-6 shadow-lg border border-gray-200">
-            <label className="text-[10px] font-semibold text-gray-600 uppercase tracking-wider mb-2 block">
-              Folio del reporte
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={folioInput}
-                onChange={e => setFolioInput(e.target.value)}
-                placeholder="ECM-20260325-104532-A7K2"
-                className="flex-1 px-3 py-2.5 rounded-lg border border-gray-300 bg-gray-50 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-green-500/40 focus:border-green-500"
-                onKeyDown={e => e.key === "Enter" && verify(folioInput)}
-              />
-              <button
-                onClick={() => verify(folioInput)}
-                disabled={loading}
-                className="px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-colors disabled:opacity-50"
-                style={{ background: "#2E7D32" }}
-              >
-                {loading ? "…" : "Verificar"}
-              </button>
-            </div>
-
-            {error && (
-              <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
-                <span>❌</span> {error}
-              </div>
-            )}
-
-            {result && (
-              <div className="mt-5 space-y-3">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: "#e8f5e9", border: "1px solid #a5d6a7" }}>
-                    <span className="text-xl">✔</span>
-                    <div>
-                      <p className="font-bold text-sm" style={{ color: "#2E7D32" }}>Folio encontrado</p>
-                      <p className="text-[11px] text-gray-600">El folio corresponde a un reporte emitido y registrado por el sistema.</p>
-                    </div>
-                  </div>
-                  {datosIntegros === true && (
-                    <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: "#e8f5e9", border: "1px solid #a5d6a7" }}>
-                      <span className="text-xl">✔</span>
-                      <div>
-                        <p className="font-bold text-sm" style={{ color: "#2E7D32" }}>Integridad de datos comprobada</p>
-                        <p className="text-[11px] text-gray-600">El contenido registrado del reporte reproduce exactamente su hash SHA-256.</p>
-                      </div>
-                    </div>
-                  )}
-                  {datosIntegros === false && (
-                    <div className="flex items-center gap-3 p-3 rounded-lg bg-red-50 border border-red-200">
-                      <span className="text-xl">❌</span>
-                      <div>
-                        <p className="font-bold text-sm text-red-700">Integridad de datos NO comprobada</p>
-                        <p className="text-[11px] text-red-700">El contenido registrado no reproduce el hash del reporte.</p>
-                      </div>
-                    </div>
-                  )}
-                  {datosIntegros === null && (
-                    <div className="flex items-center gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200">
-                      <span className="text-xl">ℹ</span>
-                      <div>
-                        <p className="font-bold text-sm text-amber-800">Integridad de datos no comprobable</p>
-                        <p className="text-[11px] text-amber-800">Reporte emitido con una versión anterior que no guardaba su contenido. Solo se confirma la existencia del folio.</p>
-                      </div>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 border border-gray-200">
-                    <span className="text-xl">📄</span>
-                    <div>
-                      <p className="font-bold text-sm text-gray-700">Integridad del archivo PDF: no comprobada</p>
-                      <p className="text-[11px] text-gray-600">Esta consulta no revisa el archivo que usted tiene. Coteje el folio, la fecha y el hash impresos con los de esta pantalla.</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-[12px] mt-4 p-4 rounded-lg bg-gray-50 border border-gray-200">
-                  <div>
-                    <span className="text-gray-400 text-[10px] uppercase tracking-wider">Folio</span>
-                    <p className="font-mono font-semibold text-gray-800">{result.folio}</p>
-                  </div>
-                  <div>
-                    <span className="text-gray-400 text-[10px] uppercase tracking-wider">Fecha de generación</span>
-                    <p className="font-medium text-gray-800">{new Date(result.fecha_generacion).toLocaleString("es-MX")}</p>
-                  </div>
-                  <div>
-                    <span className="text-gray-400 text-[10px] uppercase tracking-wider">Tipo de reporte</span>
-                    <p className="font-medium text-gray-800">{result.tipo_reporte}</p>
-                  </div>
-                  <div>
-                    <span className="text-gray-400 text-[10px] uppercase tracking-wider">Período</span>
-                    <p className="font-medium text-gray-800">{params?.year ?? "—"} {Array.isArray(params?.months) ? params.months.join(", ") : params?.months ?? "Todos"}</p>
-                  </div>
-                  <div>
-                    <span className="text-gray-400 text-[10px] uppercase tracking-wider">Total de registros</span>
-                    <p className="font-semibold text-gray-800">{result.total_registros}</p>
-                  </div>
-                  <div>
-                    <span className="text-gray-400 text-[10px] uppercase tracking-wider">ID Dataset</span>
-                    <p className="font-mono text-[11px] text-gray-800">{result.dataset_id}</p>
-                  </div>
-                  <div className="col-span-2">
-                    <span className="text-gray-400 text-[10px] uppercase tracking-wider">Código de control (abreviatura del hash; no es firma criptográfica)</span>
-                    <p className="font-mono text-[11px] text-gray-800">{result.firma_digital}</p>
-                  </div>
-                  <div className="col-span-2">
-                    <span className="text-gray-400 text-[10px] uppercase tracking-wider">Hash SHA-256 (abreviado)</span>
-                    <p className="font-mono text-[11px] text-gray-800">{abbreviateHash(result.hash_sha256)}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <p className="text-[10px] text-gray-400 text-center mt-6 max-w-sm mx-auto leading-relaxed">
-            Este módulo comprueba que el folio existe y que los datos registrados del reporte no han cambiado. La comprobación es aritmética y de integridad; no certifica la metodología ni las cifras.
-            No se exponen datos financieros ni información sensible.
+      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 pb-12">
+        <header className="pt-6 pb-4">
+          <p className="irm-eyebrow mb-1">Integridad documental</p>
+          <h1 className="irm-page-title">Verificación de reporte</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Consulte el registro de un reporte emitido por IRM Circular Intelligence y la integridad de sus datos.
           </p>
-        </div>
+        </header>
+
+        <section className="irm-panel p-4">
+          <label className="irm-label" htmlFor="ver-folio">Folio del reporte</label>
+          <div className="flex flex-wrap gap-2">
+            <input
+              id="ver-folio"
+              type="text"
+              value={folioInput}
+              onChange={e => setFolioInput(e.target.value)}
+              placeholder="ECM-20260325-104532-A7K2"
+              className="irm-input font-mono flex-1 min-w-[220px]"
+              onKeyDown={e => e.key === "Enter" && verify(folioInput)}
+            />
+            <button onClick={() => verify(folioInput)} disabled={loading || !folioInput.trim()} className="irm-btn irm-btn-primary">
+              {loading ? "Verificando…" : "Verificar"}
+            </button>
+          </div>
+          {!folioInput.trim() && <p className="irm-note mt-1.5">Escriba el folio impreso en el reporte para habilitar la verificación.</p>}
+        </section>
+
+        {error && <div className="irm-alert irm-alert-danger mt-4" role="alert">{error}</div>}
+
+        {result && (
+          <>
+            <section aria-labelledby="ver-comprobaciones" className="irm-panel mt-4">
+              <div className="irm-panel-head"><h2 id="ver-comprobaciones" className="irm-panel-title">Comprobaciones</h2></div>
+              <ul>
+                <li className="flex flex-wrap items-start gap-x-4 gap-y-1 px-4 py-3 border-b border-rule">
+                  <span className="irm-tag irm-tag-ok shrink-0">Comprobado</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-sm">Folio encontrado</p>
+                    <p className="text-[13px] text-muted-foreground">El folio corresponde a un reporte emitido y registrado por el sistema.</p>
+                  </div>
+                </li>
+                <li className="flex flex-wrap items-start gap-x-4 gap-y-1 px-4 py-3 border-b border-rule">
+                  {datosIntegros === true && <span className="irm-tag irm-tag-ok shrink-0">Comprobado</span>}
+                  {datosIntegros === false && <span className="irm-tag irm-tag-danger shrink-0">No coincide</span>}
+                  {datosIntegros === null && <span className="irm-tag irm-tag-warn shrink-0">No comprobable</span>}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-sm">Integridad de los datos registrados</p>
+                    <p className="text-[13px] text-muted-foreground">
+                      {datosIntegros === true && "El contenido registrado del reporte reproduce exactamente su hash SHA-256."}
+                      {datosIntegros === false && "El contenido registrado no reproduce el hash del reporte."}
+                      {datosIntegros === null && "Reporte emitido con una versión anterior que no guardaba su contenido. Solo se confirma la existencia del folio."}
+                    </p>
+                  </div>
+                </li>
+                <li className="flex flex-wrap items-start gap-x-4 gap-y-1 px-4 py-3">
+                  <span className="irm-tag irm-tag-neutral shrink-0">No revisado</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-sm">Integridad del archivo PDF</p>
+                    <p className="text-[13px] text-muted-foreground">Esta consulta no revisa el archivo que usted tiene. Coteje el folio, la fecha y el hash impresos con los de esta pantalla.</p>
+                  </div>
+                </li>
+              </ul>
+            </section>
+
+            <section aria-labelledby="ver-registro" className="irm-panel mt-4">
+              <div className="irm-panel-head"><h2 id="ver-registro" className="irm-panel-title">Registro del reporte</h2></div>
+              <dl className="grid sm:grid-cols-2 text-sm">
+                {[
+                  ["Folio", <span className="font-mono">{result.folio}</span>],
+                  ["Fecha de emisión", new Date(result.fecha_generacion).toLocaleString("es-MX")],
+                  ["Tipo de reporte", TIPOS[result.tipo_reporte] ?? result.tipo_reporte],
+                  ["Periodo", `${params?.year ?? "—"} · ${Array.isArray(params?.months) ? `meses ${params.months.join(", ")}` : params?.months && params.months !== "all" ? params.months : "todos los meses"}`],
+                  ["Total de registros", result.total_registros],
+                  ["ID del conjunto de datos", <span className="font-mono text-xs">{result.dataset_id}</span>],
+                  ["Código de control (abreviatura del hash; no es firma criptográfica)", <span className="font-mono text-xs break-all">{result.firma_digital}</span>],
+                  ["Hash SHA-256 (abreviado)", <span className="font-mono text-xs break-all">{abbreviateHash(result.hash_sha256)}</span>],
+                ].map(([l, val], i) => (
+                  <div key={i} className="px-4 py-2.5 border-b border-rule">
+                    <dt className="text-xs text-muted-foreground">{l}</dt>
+                    <dd className="font-medium tabular-nums">{val}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          </>
+        )}
+
+        <p className="irm-note mt-6 max-w-2xl">
+          Este módulo comprueba que el folio existe y que los datos registrados del reporte no han cambiado. La comprobación es aritmética y de integridad; no certifica la metodología ni las cifras.
+          No se exponen datos financieros ni información sensible.
+        </p>
       </main>
 
-      {/* Footer */}
-      <footer className="w-full border-t border-gray-200 py-3">
-        <p className="text-[9px] text-gray-400 text-center">
+      <footer className="border-t border-border py-3">
+        <p className="text-xs text-muted-foreground text-center">
           © {new Date().getFullYear()} IRM Circular Intelligence. Sistema de integridad y trazabilidad documental.
         </p>
       </footer>

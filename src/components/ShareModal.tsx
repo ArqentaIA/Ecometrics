@@ -48,9 +48,9 @@ const ShareModal = ({ onClose }: ShareModalProps) => {
           <h2 className="font-heading font-bold text-base tracking-tight">Compartir Dashboard</h2>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:bg-destructive hover:text-destructive-foreground transition-all duration-100 text-sm"
+            className="irm-btn irm-btn-ghost irm-btn-sm"
           >
-            ✕
+            Cerrar
           </button>
         </div>
 
@@ -63,7 +63,7 @@ const ShareModal = ({ onClose }: ShareModalProps) => {
             <>
               {tokens.length > 1 && (
                 <div>
-                  <label className="text-[11px] text-muted-foreground mb-1 block font-medium">Token / Cliente</label>
+                  <label className="irm-label">Token / Cliente</label>
                   <select
                     value={selectedToken}
                     onChange={e => setSelectedToken(e.target.value)}
@@ -77,42 +77,31 @@ const ShareModal = ({ onClose }: ShareModalProps) => {
               )}
 
               <div>
-                <label className="text-[11px] text-muted-foreground mb-1 block font-medium">URL Pública</label>
+                <label className="irm-label">URL Pública</label>
                 <div className="flex gap-2">
                   <input value={url} readOnly className="win-input text-xs" />
                   <button onClick={() => copyText(url, "url")} className="win-btn-accent text-xs px-3 whitespace-nowrap">
-                    {copied === "url" ? "¡Copiado! ✓" : "Copiar"}
+                    {copied === "url" ? "Copiado" : "Copiar"}
                   </button>
                 </div>
               </div>
 
               <div>
-                <label className="text-[11px] text-muted-foreground mb-1 block font-medium">Código iframe</label>
+                <label className="irm-label">Código iframe</label>
                 <div className="relative">
-                  <pre className="bg-secondary rounded-lg p-3 text-[10px] font-mono overflow-x-auto border border-border">{iframe}</pre>
+                  <pre className="bg-secondary rounded-lg p-3 text-xs font-mono overflow-x-auto border border-border">{iframe}</pre>
                   <button
                     onClick={() => copyText(iframe, "iframe")}
                     className="absolute top-2 right-2 win-btn-standard text-[10px] px-2 py-0.5"
                   >
-                    {copied === "iframe" ? "✓" : "Copiar"}
+                    {copied === "iframe" ? "Copiado" : "Copiar"}
                   </button>
                 </div>
               </div>
             </>
           )}
 
-          <div className="grid grid-cols-2 gap-1.5">
-            {[
-              { icon: "✅", label: "Vista pública" },
-              { icon: "👁️", label: "Solo lectura" },
-              { icon: "🔄", label: "Tiempo real" },
-              { icon: "📱", label: "Responsive" },
-            ].map(f => (
-              <div key={f.label} className="flex items-center gap-2 bg-accent rounded-lg px-3 py-2 text-xs border border-border">
-                <span>{f.icon}</span> {f.label}
-              </div>
-            ))}
-          </div>
+          <p className="irm-note">Vista pública de solo lectura. El destinatario necesita el PIN del acceso.</p>
 
           <button onClick={onClose} className="win-btn-standard w-full mt-1">Cerrar</button>
         </div>

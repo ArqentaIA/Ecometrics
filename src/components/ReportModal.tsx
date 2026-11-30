@@ -314,55 +314,69 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
   }, [cert, dashYear]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-8 pb-8 overflow-y-auto" style={{ background: "rgba(0,0,0,0.6)" }}>
-      <div className="bg-card rounded-xl shadow-2xl max-w-[960px] w-full mx-4 overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h2 className="font-heading text-lg font-bold">
-            {step === "select"
-              ? "📄 Seleccionar y Generar Reporte"
-              : step === "recipient"
-                ? "🏢 Datos del destinatario"
-                : "📄 Vista Previa del Reporte"}
-          </h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground text-xl leading-none">&times;</button>
+    <div className="fixed inset-0 z-50 flex items-start justify-center sm:pt-8 sm:pb-8 overflow-y-auto win-overlay" role="dialog" aria-modal="true" aria-labelledby="rep-titulo">
+      <div className="bg-card border border-border shadow-xl max-w-[980px] w-full sm:mx-4 overflow-hidden">
+        <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-border">
+          <div>
+            <p className="irm-eyebrow">Reporte · {effectivePeriodLabel}</p>
+            <h2 id="rep-titulo" className="text-lg font-semibold">
+              {step === "select" ? "Preparar reporte" : step === "recipient" ? "Datos del destinatario" : cert ? "Reporte emitido" : "Vista previa y revisión"}
+            </h2>
+          </div>
+          <button onClick={onClose} className="irm-btn irm-btn-ghost irm-btn-sm">Cerrar</button>
         </div>
-
+        <ol className="grid grid-cols-2 sm:grid-cols-4 text-[13px] border-b border-border" aria-label="Etapas del reporte">
+          {[
+            { n: 1, t: "Alcance y tipo", on: step === "select", done: step !== "select" },
+            { n: 2, t: "Destinatario", on: step === "recipient", done: step === "preview", skip: clientType !== "corporativo" },
+            { n: 3, t: "Vista previa y revisión", on: step === "preview" && !cert, done: !!cert },
+            { n: 4, t: "Emisión y descarga", on: !!cert, done: false },
+          ].map(e => (
+            <li key={e.n} aria-current={e.on ? "step" : undefined}
+              className={`px-4 py-2 border-r border-rule last:border-r-0 ${e.on ? "bg-accent font-semibold shadow-[inset_0_-2px_0_hsl(var(--primary))]" : "text-muted-foreground"}`}>
+              <span className="tabular-nums">{e.n}.</span> {e.t}
+              <span className="block text-xs font-normal">{e.skip ? "No aplica a este tipo" : e.done ? "Completada" : e.on ? "En curso" : "Pendiente"}</span>
+            </li>
+          ))}
+        </ol>
 
         {step === "select" ? (
-          <div className="p-8">
-            <p className="text-sm text-muted-foreground mb-6">
-              Paso 1 de 3 — Alcance. Seleccione el tipo de reporte y su alcance. La vista previa no emite ni registra el reporte.
+          <div className="p-5 sm:p-6">
+            <p className="text-sm text-muted-foreground mb-5">
+              Seleccione el tipo de reporte y su alcance. La vista previa no emite ni registra el reporte.
             </p>
 
-            <div className="grid grid-cols-2 gap-3 mb-8">
+            <p className="irm-label">Tipo de reporte</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-6" role="group" aria-label="Tipo de reporte">
               {CLIENT_TYPES.map(ct => (
                 <button
                   key={ct.value}
                   onClick={() => setClientType(ct.value)}
-                  className={`p-4 rounded-lg border-2 text-left transition-all ${
+                  aria-pressed={clientType === ct.value}
+                  className={`px-4 py-3 border text-left min-h-[44px] ${
                     clientType === ct.value
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/40"
+                      ? "border-primary bg-[hsl(var(--success-surface))] shadow-[inset_3px_0_0_hsl(var(--primary))]"
+                      : "border-input hover:bg-accent"
                   }`}
                 >
                   <span className="font-semibold text-sm">{ct.label}</span>
+                  <span className="block text-xs text-muted-foreground">{clientType === ct.value ? "Seleccionado" : ct.value === "corporativo" ? "Incluye datos del destinatario" : "Sin datos de destinatario"}</span>
                 </button>
               ))}
             </div>
 
             {/* Filtros del reporte */}
             <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+              <p className="irm-label">
                 Alcance del reporte {rowsLoading && <span className="font-normal normal-case">(cargando…)</span>}
               </p>
               <div className="grid gap-3 md:grid-cols-3">
                 <div>
-                  <label className="text-[11px] text-muted-foreground">Cliente</label>
+                  <label className="irm-label">Cliente</label>
                   <select
                     value={fCliente}
                     onChange={e => { setFCliente(e.target.value); setFMaterial(ALL); setFMes(ALL); }}
-                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                    className="irm-input"
                   >
                     <option value={ALL}>Todos los clientes</option>
                     {clienteOptions.map(([id, nombre]) => (
@@ -371,11 +385,11 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
                   </select>
                 </div>
                 <div>
-                  <label className="text-[11px] text-muted-foreground">Material</label>
+                  <label className="irm-label">Material</label>
                   <select
                     value={fMaterial}
                     onChange={e => { setFMaterial(e.target.value); setFMes(ALL); }}
-                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                    className="irm-input"
                   >
                     <option value={ALL}>Todos los materiales</option>
                     {materialOptions.map(([code, name]) => (
@@ -384,11 +398,11 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
                   </select>
                 </div>
                 <div>
-                  <label className="text-[11px] text-muted-foreground">Mes</label>
+                  <label className="irm-label">Mes</label>
                   <select
                     value={fMes}
                     onChange={e => setFMes(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                    className="irm-input"
                   >
                     <option value={ALL}>Todos los meses</option>
                     {mesOptions.map(m => (
@@ -399,28 +413,37 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
               </div>
             </div>
 
-            <div className="flex items-center gap-3 text-[11px] text-muted-foreground mb-6 px-3 py-2 bg-muted/50 rounded-lg">
-              <span>📊</span>
-              <span>
-                Período: <strong>{effectivePeriodLabel}</strong> • {effectiveEntries.length} materiales •{" "}
-                {filteredRows.length} capturas confirmadas
-                {rowsError ? <strong className="text-destructive"> • Error de consulta: {rowsError}</strong> : null}
-              </span>
-            </div>
+            <dl className="grid sm:grid-cols-4 border border-border text-sm mb-6">
+              {[
+                ["Periodo", effectivePeriodLabel],
+                ["Materiales", rowsLoaded ? String(effectiveEntries.length) : "—"],
+                ["Capturas confirmadas", rowsLoaded ? String(filteredRows.length) : "—"],
+                ["Metodología", "GHG Protocol · EPA WARM v16"],
+              ].map(([l, v]) => (
+                <div key={l} className="px-3 py-2 border-b sm:border-b-0 sm:border-r border-rule last:border-0">
+                  <dt className="text-xs text-muted-foreground">{l}</dt>
+                  <dd className="font-semibold tabular-nums">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            {rowsError && <p className="irm-alert irm-alert-danger mb-4" role="alert">Error de consulta: {rowsError}</p>}
+            {rowsLoaded && filteredRows.length === 0 && (
+              <p className="irm-alert irm-alert-warn mb-4">No hay capturas confirmadas en este alcance: el reporte saldrá sin cifras.</p>
+            )}
 
             <div className="flex justify-end gap-3">
-              <button onClick={onClose} className="win-btn-standard text-sm">Cancelar</button>
+              <button onClick={onClose} className="irm-btn irm-btn-secondary">Cancelar</button>
               <button
                 onClick={handlePrimary}
                 disabled={generating || !rowsLoaded}
-                className="win-btn-standard text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                className="irm-btn irm-btn-primary"
               >
                 {!rowsLoaded ? "Cargando datos…" : "Ver vista previa"}
               </button>
             </div>
           </div>
         ) : step === "recipient" ? (
-          <div className="p-8">
+          <div className="p-5 sm:p-6">
             <p className="text-sm text-muted-foreground mb-6">
               Capture los datos de la empresa a quien será dirigido el Reporte Corporativo / ESG.
               Puede dejar campos vacíos y continuar; los datos faltantes aparecerán como “—”.
@@ -428,60 +451,60 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="md:col-span-2">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Nombre de la Empresa</label>
+                <label className="irm-label">Nombre de la Empresa</label>
                 <input
                   value={recipient.empresa}
                   onChange={e => setRecipient(r => ({ ...r, empresa: e.target.value }))}
                   placeholder="Ej. Industrias del Bajío S.A. de C.V."
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                  className="irm-input"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Dirección</label>
+                <label className="irm-label">Dirección</label>
                 <textarea
                   value={recipient.direccion}
                   onChange={e => setRecipient(r => ({ ...r, direccion: e.target.value }))}
                   rows={3}
                   placeholder="Calle y número, colonia, ciudad, estado, C.P."
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm resize-y"
+                  className="irm-input py-2 resize-y"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">RFC</label>
+                <label className="irm-label">RFC</label>
                 <input
                   value={recipient.rfc}
                   onChange={e => setRecipient(r => ({ ...r, rfc: e.target.value.toUpperCase().replace(/\s+/g, "") }))}
                   onBlur={e => setRecipient(r => ({ ...r, rfc: e.target.value.trim().toUpperCase() }))}
                   maxLength={13}
                   placeholder="XAXX010101000"
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono uppercase"
+                  className="irm-input font-mono uppercase"
                 />
                 {recipient.rfc.length > 0 && !RFC_RE.test(recipient.rfc.trim().toUpperCase()) && (
-                  <p className="text-[11px] text-destructive mt-1">Formato de RFC inválido (12 o 13 caracteres).</p>
+                  <p className="text-xs text-destructive font-medium mt-1">Formato de RFC inválido (12 o 13 caracteres).</p>
                 )}
               </div>
 
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Con AT'N</label>
+                <label className="irm-label">Atención (AT'N)</label>
                 <input
                   value={recipient.atencion}
                   onChange={e => setRecipient(r => ({ ...r, atencion: e.target.value }))}
                   placeholder="Ing. Juan Pérez Martínez — Director de Sustentabilidad"
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                  className="irm-input"
                 />
               </div>
             </div>
 
             <div className="flex justify-between gap-3 mt-8">
-              <button onClick={() => setStep("select")} className="win-btn-standard text-sm">Cancelar</button>
+              <button onClick={() => setStep("select")} className="irm-btn irm-btn-secondary">Cancelar</button>
               <button
                 onClick={goToPreview}
                 disabled={generating}
-                className="win-btn-standard text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                className="irm-btn irm-btn-primary"
               >
-                {generating ? "⏳ Generando..." : "Continuar a Vista Previa"}
+                {generating ? "Preparando…" : "Continuar a vista previa"}
               </button>
             </div>
           </div>
@@ -489,40 +512,40 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
 
           <div className="p-4">
             {/* Action bar */}
-            <div className="flex items-center justify-between mb-4 px-2">
-              <button onClick={() => { setCert(null); setStep("select"); }} className="win-btn-standard text-xs">← Volver</button>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4 px-2">
+              <button onClick={() => { setCert(null); setStep("select"); }} className="irm-btn irm-btn-secondary irm-btn-sm">Volver al alcance</button>
               <div className="flex gap-2">
                 {!cert ? (
                   <button
                     onClick={emitReport}
                     disabled={generating}
-                    className="win-btn-standard text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                    className="irm-btn irm-btn-primary"
                   >
-                    {generating ? "⏳ Emitiendo..." : "✅ Emitir reporte"}
+                    {generating ? "Emitiendo…" : "Emitir reporte"}
                   </button>
                 ) : (
                   <button
                     onClick={exportPDF}
                     disabled={generating}
-                    className="win-btn-standard text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                    className="irm-btn irm-btn-primary"
                   >
-                    {generating ? "⏳ Generando PDF..." : "📥 Descargar PDF"}
+                    {generating ? "Generando PDF…" : "Descargar PDF"}
                   </button>
                 )}
               </div>
             </div>
 
-            <div className="mb-3 px-2 text-xs" role="status">
+            <div className="mb-3 px-2" role="status">
               {cert ? (
-                <span className="text-primary font-semibold">Reporte emitido · Folio {cert.folio}. Ya puede descargar el PDF.</span>
+                <p className="irm-alert irm-alert-ok">Reporte emitido y registrado · Folio <span className="font-mono">{cert.folio}</span>. Ya puede descargar el PDF.</p>
               ) : (
-                <span className="text-amber-600 font-semibold">VISTA PREVIA — sin folio. Aún no se ha emitido ni registrado ningún reporte.</span>
+                <p className="irm-alert irm-alert-warn">Vista previa sin folio. Revise cifras y unidades; aún no se ha emitido ni registrado ningún reporte.</p>
               )}
-              {emitError && <p className="text-destructive font-semibold mt-1" role="alert">{emitError}</p>}
+              {emitError && <p className="irm-alert irm-alert-danger mt-2" role="alert">{emitError}</p>}
             </div>
 
             {/* Report preview with scroll */}
-            <div className="border border-border rounded-lg overflow-auto max-h-[70vh] bg-white">
+            <div className="border border-border overflow-auto max-h-[70vh] bg-white">
               <ReportView
                 ref={reportRef}
                 clientType={CLIENT_TYPES.find(c => c.value === clientType)?.label ?? clientType}
@@ -537,7 +560,7 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
               />
             </div>
 
-            <p className="text-[10px] text-muted-foreground text-center mt-3">
+            <p className="irm-note text-center mt-3">
               Alcance → vista previa → emisión → descarga. El folio y el hash se asignan únicamente al emitir.
             </p>
           </div>

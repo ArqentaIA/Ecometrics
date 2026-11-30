@@ -35,27 +35,29 @@ export default function NuevoClienteModal({ open, onClose, onCreate }: Props) {
 
   const field = (label: string, key: keyof NuevoClienteInput, required = false, type = "text") => (
     <div className="flex flex-col gap-1">
-      <label className="text-[11px] font-medium text-muted-foreground">
-        {label}{required && <span className="text-destructive"> *</span>}
+      <label className="irm-label !mb-0">
+        {label}{required && " (obligatorio)"}
       </label>
       <input
         type={type}
         value={(form[key] as string) ?? ""}
         onChange={e => set(key, e.target.value)}
-        className="win-input text-sm"
+        className="irm-input"
+        required={required}
+        aria-label={label}
       />
     </div>
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center win-overlay p-4">
       <form
         onSubmit={submit}
-        className="w-full max-w-xl max-h-[90vh] overflow-y-auto hide-scrollbar rounded-xl border border-border bg-card p-5 shadow-2xl"
+        className="w-full max-w-xl max-h-[90vh] overflow-y-auto hide-scrollbar border border-border bg-card p-5 shadow-xl"
       >
         <div className="flex items-center justify-between mb-4">
-          <h2 className="font-heading text-lg font-bold">Nuevo cliente</h2>
-          <button type="button" onClick={onClose} className="win-btn-subtle px-2 py-1 text-sm rounded-md">✕</button>
+          <h2 className="text-lg font-semibold">Nuevo cliente</h2>
+          <button type="button" onClick={onClose} className="irm-btn irm-btn-ghost irm-btn-sm">Cerrar</button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -70,20 +72,21 @@ export default function NuevoClienteModal({ open, onClose, onCreate }: Props) {
         </div>
 
         <div className="flex flex-col gap-1 mt-3">
-          <label className="text-[11px] font-medium text-muted-foreground">Notas</label>
+          <label className="irm-label !mb-0" htmlFor="cli-notas">Notas</label>
           <textarea
             value={form.notas ?? ""}
             onChange={e => set("notas", e.target.value)}
             rows={2}
-            className="win-input text-sm"
+            id="cli-notas"
+            className="irm-input py-2"
           />
         </div>
 
-        {error && <p className="mt-3 text-xs text-destructive">{error}</p>}
+        {error && <p className="mt-3 irm-alert irm-alert-danger" role="alert">{error}</p>}
 
         <div className="flex justify-end gap-2 mt-5">
-          <button type="button" onClick={onClose} className="win-btn-standard text-xs px-4">Cancelar</button>
-          <button type="submit" disabled={saving} className="win-btn-accent text-xs px-4 disabled:opacity-50">
+          <button type="button" onClick={onClose} className="irm-btn irm-btn-secondary">Cancelar</button>
+          <button type="submit" disabled={saving} className="irm-btn irm-btn-primary">
             {saving ? "Guardando…" : "Guardar cliente"}
           </button>
         </div>

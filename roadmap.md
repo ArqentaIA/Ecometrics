@@ -1,16 +1,18 @@
-# Roadmap — Etapa de corrección de datos (nov 2026)
+# Roadmap — Rediseño UX/UI industrial (nov 2026)
 
-Alcance: solo datos. Sin rediseño, sin Tracking (apartado 12 omitido).
+Alcance: presentación e interacción. Sin cambios en datos, permisos, rutas ni cálculos.
 
-- [x] Migración aditiva: unidad explícita, anulación reversible, contenido canónico de reportes, corrección de trigger de kg netos
-- [x] Motor único basado en los valores aplicados de cada operación (kg vs piezas, merma, rendimiento, precio cero vs pendiente)
-- [x] Captura: nueva operación con identidad estable, sin arrastre entre cliente/periodo, anti-duplicado, errores visibles
-- [x] Registros: totales del periodo completos (>100), CO₂e en kg/t correctos, anular/recuperar/confirmar por identidad
-- [x] Dashboard y vistas públicas: mismos cálculos, estados de carga/error, etiquetas de unidad
-- [x] Reportes: vista previa ≠ emisión, hash canónico completo, verificación en 3 niveles
-- [x] Pruebas automáticas de los casos de aceptación (src/test/datos.test.ts)
-- [x] Importación Excel/CSV: archivo → validación → vista previa → incidencias → borrador → confirmación
-- [x] Exportar CSV y reporte PDF solo para Administrador y Dirección
+- [x] Sistema visual (paleta, tipografía, radios, tablas, botones, estados) y navegación
+- [x] Dashboard — Balance de materiales
+- [x] Captura — Recepción de materiales
+- [x] Registros
+- [x] Reportes (historial, preparación, vista previa)
+- [x] Tracking — Control de rutas
+- [x] Tokens, acceso y vistas públicas
+- [x] Verificación a 1440 / 1280 / 1024 / 768 / 390 px de las pantallas sin sesión (acceso, verificación, operador, acceso público)
+- [ ] Verificación con sesión de Dashboard, Captura, Registros, Reportes, Tracking y Tokens en los cinco anchos (no hay acceso automático a cuentas de este backend)
+- [ ] Dependencia de datos: filtro por cliente en Dashboard (hoy solo al preparar reporte); fecha de señal GPS real en Tracking
+- [ ] Ajustar composición con las imágenes de referencia (Dashboard, Captura, Tracking) cuando el usuario las adjunte
 
 ## Abierto (requiere decisión o acceso del usuario)
 - [ ] Probar con sesión iniciada Captura, Registros, Reportes e Importación (no hay acceso automático a cuentas de este backend)

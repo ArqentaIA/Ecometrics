@@ -16,6 +16,7 @@ export default {
       fontFamily: {
         body: ['var(--font-body)'],
         heading: ['var(--font-heading)'],
+        mono: ['var(--font-mono)'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -63,6 +64,15 @@ export default {
           DEFAULT: "hsl(var(--btn-dark))",
           foreground: "hsl(var(--btn-dark-foreground))",
         },
+        warning: {
+          DEFAULT: "hsl(var(--warning))",
+          surface: "hsl(var(--warning-surface))",
+        },
+        info: {
+          DEFAULT: "hsl(var(--info))",
+          surface: "hsl(var(--info-surface))",
+        },
+        rule: "hsl(var(--rule))",
         kpi: {
           trees: "hsl(var(--kpi-trees))",
           co2: "hsl(var(--kpi-co2))",
@@ -83,11 +93,24 @@ export default {
         },
       },
       borderRadius: {
+        sm: "1px",
+        DEFAULT: "2px",
+        md: "2px",
         lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
-        xl: "1rem",
-        "2xl": "1.25rem",
+        xl: "var(--radius)",
+        "2xl": "var(--radius)",
+        "3xl": "var(--radius)",
+      },
+      boxShadow: {
+        sm: "none",
+        DEFAULT: "none",
+        md: "none",
+        lg: "var(--shadow-flyout)",
+        xl: "var(--shadow-dialog)",
+        "2xl": "var(--shadow-dialog)",
+      },
+      backdropBlur: {
+        none: "0", sm: "0", DEFAULT: "0", md: "0", lg: "0", xl: "0", "2xl": "0", "3xl": "0",
       },
       keyframes: {
         "accordion-down": {

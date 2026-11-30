@@ -1,17 +1,14 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, Fragment } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import {
   useRegistrosStore, estadoDe, totalesConfirmados, idsPosiblesDuplicados,
-  MAX_FILAS_MOSTRADAS, type EstadoRegistro,
+  type EstadoRegistro,
 } from "@/stores/useRegistrosStore";
+import { useClientes } from "@/hooks/useClientes";
+import PageHeader from "@/components/PageHeader";
 import { kgToTon } from "@/lib/captureCalc";
 import Navigation from "@/components/Navigation";
-import HeaderLogos from "@/components/HeaderLogos";
-import acLogo from "@/assets/logo-ac-recicladores.png";
-import logoImrGris from "@/assets/logo-imr-gris.png";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
 import { formatKPI } from "@/lib/calculationEngine";
 
@@ -23,6 +20,8 @@ const ESTADOS: { value: EstadoRegistro; label: string }[] = [
   { value: "anulado", label: "Anulados" },
 ];
 
+const POR_PAGINA = 25;
+
 const Registros = () => {
   const { user, catalog, userRole } = useEcoMetrics();
   const {
@@ -31,7 +30,25 @@ const Registros = () => {
   } = useRegistrosStore();
 
   const [dashYear, setDashYear] = useState(new Date().getFullYear());
-  const [estado, setEstado] = useState<EstadoRegistro>("confirmado");
+  // Búsqueda, filtros y página viven en la dirección para poder compartir la consulta
+  const [params, setParams] = useSearchParams();
+  const estadoParam = params.get("estado");
+  const estado: EstadoRegistro = estadoParam === "pendiente" || estadoParam === "anulado" ? estadoParam : "confirmado";
+  const q = params.get("q") ?? "";
+  const mes = params.get("mes") ?? "";
+  const setParam = (key: string, value: string) =>
+    setParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (value) next.set(key, value); else next.delete(key);
+      if (key !== "p") next.delete("p");
+      return next;
+    }, { replace: true });
+  const [detalleId, setDetalleId] = useState<string | null>(null);
+  const { clientes } = useClientes(!!user);
+  const nombreCliente = useCallback(
+    (id: string | null) => (id ? clientes.find(c => c.id === id)?.nombre ?? "Cliente no visible" : "Sin cliente asignado"),
+    [clientes]
+  );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
 
@@ -45,8 +62,21 @@ const Registros = () => {
 
   // Total del periodo: todas las operaciones confirmadas del año, sin importar cuántas filas se muestren
   const kpis = useMemo(() => totalesConfirmados(operaciones), [operaciones]);
-  const encontrados = useMemo(() => operaciones.filter(o => estadoDe(o.facts) === estado), [operaciones, estado]);
-  const registros = useMemo(() => encontrados.slice(0, MAX_FILAS_MOSTRADAS), [encontrados]);
+  const encontrados = useMemo(() => {
+    const texto = q.trim().toLowerCase();
+    return operaciones.filter(o => {
+      const f = o.facts;
+      if (estadoDe(f) !== estado) return false;
+      if (mes && f.month !== Number(mes)) return false;
+      if (!texto) return true;
+      return [f.folio, f.material_name, f.material_code, f.proveedor, nombreCliente(f.cliente_id)]
+        .some(v => (v ?? "").toLowerCase().includes(texto));
+    });
+  }, [operaciones, estado, mes, q, nombreCliente]);
+  const paginas = Math.max(1, Math.ceil(encontrados.length / POR_PAGINA));
+  const pagina = Math.min(paginas, Math.max(1, Number(params.get("p")) || 1));
+  const desde = (pagina - 1) * POR_PAGINA;
+  const registros = useMemo(() => encontrados.slice(desde, desde + POR_PAGINA), [encontrados, desde]);
   const duplicados = useMemo(() => idsPosiblesDuplicados(operaciones), [operaciones]);
   const gruposDuplicados = useMemo(() => new Set(duplicados.values()).size, [duplicados]);
   const lastOperationAt = useMemo(() => {
@@ -79,214 +109,255 @@ const Registros = () => {
     }
   }, [recuperarRegistro]);
 
-  // Mientras no hay una consulta terminada no se presentan ceros como resultado
-  const v = (text: string) => (loaded ? text : "…");
-  const kpiCards = [
-    { label: "Volumen total (kg)", value: v(formatKPI("kg_brutos", kpis.kgBrutos)), sub: kpis.piezas > 0 ? `+ ${kpis.piezas.toLocaleString("es-MX")} piezas (aparte)` : "solo materiales pesados", icon: "📦" },
-    { label: "Valor económico registrado", value: v(`$${formatKPI("economic_impact", kpis.economicImpact)}`), sub: kpis.preciosPendientes > 0 ? `${kpis.preciosPendientes} con precio pendiente` : "cantidad × precio", icon: "💰" },
-    { label: "CO₂e evitado (kg)", value: v(formatKPI("co2", kpis.co2)), sub: `= ${kgToTon(kpis.co2).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} t CO₂e`, icon: "🌿" },
-    { label: "Energía ahorrada (kWh)", value: v(formatKPI("energia", kpis.energia)), sub: "estimado", icon: "⚡" },
-    { label: "Agua conservada (L)", value: v(formatKPI("agua", kpis.agua)), sub: "estimado", icon: "💧" },
-    { label: "Árboles preservados", value: v(formatKPI("arboles", kpis.arboles)), sub: "estimado", icon: "🌳" },
-  ];
+  const dato = (text: string) => (loaded ? text : "—");
+  const fmt2 = (n: number) => n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fechaHora = (iso: string | null) => (iso ? new Date(iso).toLocaleString("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—");
+  const estadoTag: Record<EstadoRegistro, { cls: string; label: string }> = {
+    confirmado: { cls: "irm-tag-ok", label: "Confirmado" },
+    pendiente: { cls: "irm-tag-warn", label: "Pendiente" },
+    anulado: { cls: "irm-tag-danger", label: "Anulado" },
+  };
+  const factor = (usa: boolean, f: number | null) => (!usa ? "No aplica" : f === null ? "Pendiente" : String(f));
 
   return (
     <div className="min-h-screen">
       <Navigation />
 
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden" style={{
-        background: "linear-gradient(135deg, hsl(120 30% 82% / 0.5), hsl(90 25% 86% / 0.5))",
-        borderBottom: "1px solid rgba(0,0,0,0.04)",
-      }}>
-        <div className="absolute inset-0 pointer-events-none">
-          <img src={acLogo} alt="" className="absolute right-[196px] top-1/2 -translate-y-1/2 h-[85%] object-contain object-right" style={{ width: "22%", opacity: 0.95 }} />
-          <div className="absolute inset-0" style={{ background: "linear-gradient(to right, hsl(120 30% 82%) 35%, hsl(120 30% 82% / 0.6) 50%, transparent 75%)" }} />
-        </div>
-        <div className="max-w-7xl mx-auto px-5 py-5 flex items-center gap-6 relative z-10">
-          <img src={logoImrGris} alt="IRM Circular Intelligence" className="h-20 w-auto object-contain" />
-          <div className="flex-1 text-center">
-            <h1 className="font-heading text-[28px] font-bold text-foreground tracking-tight uppercase">IRM Circular Intelligence</h1>
+      <main className="irm-page">
+        <PageHeader
+          module="Registros"
+          title="Operaciones registradas"
+          context={
+            <>
+              Periodo {dashYear} · Alcance: {isGlobalRole ? "todos los usuarios visibles" : "mis capturas"}
+              <span className="block text-xs mt-0.5">
+                {lastQueryAt ? `Consulta: ${lastQueryAt.toLocaleString("es-MX")}` : "Sin consulta completada"}
+                {lastOperationAt ? ` · Última operación registrada: ${lastOperationAt.toLocaleString("es-MX")}` : ""}
+              </span>
+            </>
+          }
+          actions={undoStack.length > 0 && (
+            <button className="irm-btn irm-btn-secondary" onClick={handleRestore} disabled={restoring}>
+              {restoring ? "Recuperando…" : `Deshacer última anulación (${undoStack.length})`}
+            </button>
+          )}
+        />
+
+        {/* Total del periodo: todas las operaciones confirmadas del año */}
+        <section aria-label={`Total confirmado de ${dashYear}`} className="mb-4">
+          <div className="irm-band md:grid-cols-3">
+            <div className="irm-measure">
+              <p className="irm-measure-label">Masa recuperada · {dashYear}</p>
+              <p className="irm-measure-value">{dato(formatKPI("kg_brutos", kpis.kgBrutos))}<span className="irm-unit">kg</span></p>
+              <p className="irm-note mt-1">{kpis.piezas > 0 ? `+ ${kpis.piezas.toLocaleString("es-MX")} pza, fuera de la masa` : "Solo materiales pesados"}</p>
+            </div>
+            <div className="irm-measure">
+              <p className="irm-measure-label">Neto estimado</p>
+              <p className="irm-measure-value">{dato(formatKPI("kg_netos", kpis.kgNetos))}<span className="irm-unit">kg</span></p>
+              <p className="irm-note mt-1">
+                {loaded && kpis.rendimiento !== null
+                  ? `Merma ${formatKPI("kg_netos", kpis.merma)} kg · rendimiento agregado ${(kpis.rendimiento * 100).toFixed(2)}%`
+                  : "Bruto × rendimiento aplicado"}
+              </p>
+            </div>
+            <div className="irm-measure">
+              <p className="irm-measure-label">Valor económico registrado</p>
+              <p className="irm-measure-value">{dato(`$${formatKPI("economic_impact", kpis.economicImpact)}`)}<span className="irm-unit">MXN</span></p>
+              <p className="irm-note mt-1">{kpis.preciosPendientes > 0 ? `${kpis.preciosPendientes} operaciones con precio pendiente` : "Cantidad × precio"}</p>
+            </div>
           </div>
+          <dl className="irm-panel border-t-0 grid grid-cols-2 lg:grid-cols-5 text-sm">
+            {[
+              ["Operaciones confirmadas", dato(kpis.operaciones.toLocaleString("es-MX")), ""],
+              ["CO₂e evitado (estimado)", dato(formatKPI("co2", kpis.co2)), `kg · ${dato(fmt2(kgToTon(kpis.co2)))} t`],
+              ["Energía ahorrada (estimado)", dato(formatKPI("energia", kpis.energia)), "kWh"],
+              ["Agua conservada (estimado)", dato(formatKPI("agua", kpis.agua)), "L"],
+              ["Árboles preservados (estimado)", dato(formatKPI("arboles", kpis.arboles)), "árboles"],
+            ].map(([l, val, u]) => (
+              <div key={l} className="px-4 py-2.5 border-r border-b lg:border-b-0 border-rule last:border-r-0">
+                <dt className="text-xs text-muted-foreground">{l}</dt>
+                <dd className="font-semibold tabular-nums">{val} <span className="font-normal text-muted-foreground text-xs">{u}</span></dd>
+              </div>
+            ))}
+          </dl>
+          <p className="irm-note mt-1.5">Estos totales suman todas las operaciones confirmadas de {dashYear}; no dependen de los filtros ni de las filas visibles.</p>
+        </section>
 
-        </div>
-      </section>
-
-      <div className="max-w-7xl mx-auto px-4 py-6 space-y-5">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold text-foreground font-[var(--font-heading)]">Registros</h1>
-            <p className="text-sm text-muted-foreground">
-              Total del periodo {dashYear}: {loaded ? `${kpis.operaciones} operaciones confirmadas` : "cargando…"} · Alcance: {isGlobalRole ? "todos los usuarios visibles" : "mis capturas"}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {lastQueryAt ? `Última consulta: ${lastQueryAt.toLocaleString("es-MX")}` : "Sin consulta completada"}
-              {lastOperationAt ? ` · Última operación registrada: ${lastOperationAt.toLocaleString("es-MX")}` : ""}
-            </p>
-          </div>
-          <div className="flex items-center gap-4">
-            {undoStack.length > 0 && (
-              <Button variant="outline" size="sm" onClick={handleRestore} disabled={restoring}>
-                ↩ Deshacer ({undoStack.length})
-              </Button>
-            )}
-            <select
-              value={estado}
-              onChange={e => setEstado(e.target.value as EstadoRegistro)}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              aria-label="Estado de las operaciones"
-            >
-              {ESTADOS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            <select
-              value={dashYear}
-              onChange={e => setDashYear(Number(e.target.value))}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-            >
-              {[2024, 2025, 2026, 2027].map(y => (
-                <option key={y} value={y}>{y}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-          {kpiCards.map(k => (
-            <Card key={k.label} className="border-border/50">
-              <CardContent className="p-3 text-center">
-                <span className="text-lg">{k.icon}</span>
-                <p className="text-xs text-muted-foreground mt-1 leading-tight">{k.label}</p>
-                <p className="text-base font-bold text-foreground mt-0.5">{k.value}</p>
-                <p className="text-[10px] text-muted-foreground leading-tight">{k.sub}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        <p className="text-[11px] text-muted-foreground">
-          Las tarjetas suman todas las operaciones confirmadas de {dashYear}, no solo las filas mostradas. Indicadores ambientales estimados con el rendimiento y los factores aplicados a cada operación.
-          {loaded && kpis.rendimiento !== null && ` Neto estimado ${formatKPI("kg_netos", kpis.kgNetos)} kg · merma estimada ${formatKPI("kg_netos", kpis.merma)} kg · rendimiento agregado ${(kpis.rendimiento * 100).toFixed(2)}%.`}
-        </p>
-
-        {/* Error */}
         {error && (
-          <div className="rounded-md bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive" role="alert">
+          <div className="irm-alert irm-alert-danger mb-4" role="alert">
             Error de consulta: {error}. {loaded ? "Se muestran los últimos datos obtenidos." : "No hay cifras que mostrar."}
           </div>
         )}
 
         {gruposDuplicados > 0 && (
-          <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-            ⚠ {duplicados.size} operaciones confirmadas coinciden entre sí en {gruposDuplicados} grupo(s) (mismo cliente, material, cantidad, precio, proveedor y momento de guardado).
-            Están marcadas como “Posible duplicado” para su revisión; no se eliminó ninguna.
+          <div className="irm-alert irm-alert-warn mb-4">
+            {duplicados.size} operaciones confirmadas coinciden entre sí en {gruposDuplicados} grupo(s): mismo cliente, material, cantidad, precio, proveedor y momento de guardado.
+            Están marcadas como “Posible coincidencia” para su revisión; no se eliminó ninguna.
           </div>
         )}
 
-        {/* Table */}
-        <Card>
-          <CardContent className="p-0">
-            {loading && !loaded ? (
-              <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
-                Cargando registros…
+        <section aria-labelledby="reg-tabla" className="irm-panel">
+          <div className="irm-panel-head !items-end">
+            <h2 id="reg-tabla" className="sr-only">Consulta de operaciones</h2>
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <label className="irm-label" htmlFor="reg-buscar">Buscar</label>
+                <input id="reg-buscar" type="search" value={q} onChange={e => setParam("q", e.target.value)}
+                  placeholder="Folio, material, cliente o proveedor" className="irm-input w-64 max-w-full" />
               </div>
-            ) : registros.length === 0 ? (
-              <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
-                Sin registros {ESTADOS.find(o => o.value === estado)?.label.toLowerCase()} en {dashYear}
+              <div>
+                <label className="irm-label" htmlFor="reg-estado">Estado</label>
+                <select id="reg-estado" value={estado} onChange={e => setParam("estado", e.target.value)} className="irm-select">
+                  {ESTADOS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
               </div>
-            ) : (
-              <div className="overflow-auto max-h-[60vh]">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/30">
-                      <TableHead className="text-xs font-semibold">Folio</TableHead>
-                      <TableHead className="text-xs font-semibold">Material</TableHead>
-                      <TableHead className="text-xs font-semibold">Familia</TableHead>
-                      <TableHead className="text-xs font-semibold text-right">Cantidad</TableHead>
-                      <TableHead className="text-xs font-semibold text-right">Precio unitario</TableHead>
-                      <TableHead className="text-xs font-semibold text-right">Valor económico</TableHead>
-                      <TableHead className="text-xs font-semibold">Proveedor</TableHead>
-                      <TableHead className="text-xs font-semibold">Mes</TableHead>
-                      <TableHead className="text-xs font-semibold">Fecha</TableHead>
-                      <TableHead className="text-xs font-semibold">Hora</TableHead>
-                      <TableHead className="text-xs font-semibold text-center">Acción</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {registros.map(({ facts: r, calc }) => (
-                      <TableRow key={r.id} className="text-[13px]">
-                        <TableCell className="py-2 font-mono text-xs text-muted-foreground" title={r.folio ?? r.id}>
-                          {r.folio ?? "—"}
-                        </TableCell>
-                        <TableCell className="py-2 font-medium">
-                          {r.material_name ?? r.material_code}
-                          {duplicados.has(r.id) && (
-                            <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800" title="Coincide con otra operación; revisar su origen">
-                              Posible duplicado #{duplicados.get(r.id)}
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="py-2 text-muted-foreground">{r.family ?? "—"}</TableCell>
-                        <TableCell className="py-2 text-right tabular-nums">
-                          {r.cantidad.toLocaleString("es-MX", { maximumFractionDigits: 3 })} {r.unidad === "pza" ? "pzas" : "kg"}
-                        </TableCell>
-                        <TableCell className="py-2 text-right tabular-nums">
-                          {calc.estadoPrecio === "pendiente"
-                            ? <span className="text-amber-600">pendiente</span>
-                            : `$${(r.precio ?? 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/${r.unidad === "pza" ? "pza" : "kg"}`}
-                        </TableCell>
-                        <TableCell className="py-2 text-right tabular-nums font-medium">
-                          {calc.estadoPrecio === "pendiente"
-                            ? "—"
-                            : `$${calc.valorEconomico.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                        </TableCell>
-                        <TableCell className="py-2">{r.proveedor ?? "—"}</TableCell>
-                        <TableCell className="py-2">{MONTHS[(r.month - 1)] ?? r.month}</TableCell>
-                        <TableCell className="py-2 text-xs text-muted-foreground">
-                          {new Date(r.created_at).toLocaleDateString("es-MX")}
-                        </TableCell>
-                        <TableCell className="py-2 text-xs text-muted-foreground">
-                          {new Date(r.created_at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-                        </TableCell>
-                        <TableCell className="py-2 text-center whitespace-nowrap">
-                          {estado === "pendiente" && (
-                            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={busyId === r.id}
-                              onClick={() => run(r.id, () => confirmarRegistro(r.id), "Operación confirmada", "Se confirmó la misma operación; no se creó otra fila.")}>
-                              ✓ Confirmar
-                            </Button>
-                          )}
-                          {estado === "anulado" ? (
-                            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={busyId === r.id}
-                              onClick={() => run(r.id, () => recuperarRegistro(r.id), "Operación recuperada", "Conserva su folio, cliente y datos originales.")}>
-                              ↩ Recuperar
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
-                              onClick={() => handleAnular(r.id)}
-                              disabled={busyId === r.id}
-                            >
-                              {busyId === r.id ? "..." : "🚫 Anular"}
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+              <div>
+                <label className="irm-label" htmlFor="reg-mes">Mes</label>
+                <select id="reg-mes" value={mes} onChange={e => setParam("mes", e.target.value)} className="irm-select">
+                  <option value="">Todos</option>
+                  {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                </select>
               </div>
-            )}
-          </CardContent>
-        </Card>
+              <div>
+                <label className="irm-label" htmlFor="reg-anio">Año</label>
+                <select id="reg-anio" value={dashYear} onChange={e => setDashYear(Number(e.target.value))} className="irm-select">
+                  {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
+                </select>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground tabular-nums" role="status">
+              {loaded ? `${encontrados.length.toLocaleString("es-MX")} encontradas · filas ${encontrados.length === 0 ? 0 : desde + 1}–${Math.min(desde + POR_PAGINA, encontrados.length)}` : "Cargando…"}
+            </p>
+          </div>
 
-        <p className="text-xs text-muted-foreground text-center">
-          Registros encontrados: {encontrados.length} · Filas mostradas: {registros.length}
-          {encontrados.length > registros.length ? ` (las ${MAX_FILAS_MOSTRADAS} más recientes)` : ""}
-        </p>
-      </div>
+          {loading && !loaded ? (
+            <p className="irm-empty" role="status">Cargando registros…</p>
+          ) : !loaded ? (
+            <p className="irm-empty">No hay datos que mostrar.</p>
+          ) : registros.length === 0 ? (
+            <p className="irm-empty">
+              Sin operaciones en estado “{estadoTag[estado].label.toLowerCase()}” en {dashYear}{mes ? ` · ${MONTHS[Number(mes) - 1]}` : ""}{q ? ` que coincidan con “${q}”` : ""}.
+            </p>
+          ) : (
+            <div className="irm-table-wrap">
+              <table className="irm-table irm-table-stack" style={{ minWidth: 1100 }}>
+                <thead>
+                  <tr>
+                    <th>Folio</th>
+                    <th>Cliente</th>
+                    <th>Fecha · periodo</th>
+                    <th>Material</th>
+                    <th className="num">Cantidad</th>
+                    <th className="num">Precio</th>
+                    <th className="num">Importe (MXN)</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {registros.map(({ facts: r, calc }) => {
+                    const u = r.unidad === "pza" ? "pza" : "kg";
+                    const abierto = detalleId === r.id;
+                    return (
+                      <Fragment key={r.id}>
+                        <tr>
+                          <td data-label="Folio" className="font-mono text-xs" title={r.id}>{r.folio ?? "Sin folio"}</td>
+                          <td data-label="Cliente">{nombreCliente(r.cliente_id)}</td>
+                          <td data-label="Fecha · periodo" className="whitespace-nowrap">
+                            {new Date(r.created_at).toLocaleDateString("es-MX")}
+                            <span className="block text-xs text-muted-foreground">{MONTHS[r.month - 1] ?? r.month} {r.year}</span>
+                          </td>
+                          <td data-label="Material">
+                            <span className="font-medium">{r.material_name ?? r.material_code}</span>
+                            {duplicados.has(r.id) && (
+                              <span className="irm-tag irm-tag-warn ml-2" title="Coincide con otra operación; revisar su origen">
+                                Posible coincidencia #{duplicados.get(r.id)}
+                              </span>
+                            )}
+                            <span className="block text-xs text-muted-foreground">{r.proveedor ?? "Sin proveedor"}</span>
+                          </td>
+                          <td data-label="Cantidad" className="num font-semibold">
+                            {r.cantidad.toLocaleString("es-MX", { maximumFractionDigits: 3 })} <span className="font-normal text-muted-foreground">{u}</span>
+                          </td>
+                          <td data-label="Precio" className="num">
+                            {calc.estadoPrecio === "pendiente"
+                              ? <span className="text-warning font-medium">Pendiente</span>
+                              : <>${fmt2(r.precio ?? 0)}<span className="text-muted-foreground">/{u}</span></>}
+                          </td>
+                          <td data-label="Importe (MXN)" className="num font-semibold">
+                            {calc.estadoPrecio === "pendiente" ? <span className="text-muted-foreground font-normal">—</span> : `$${fmt2(calc.valorEconomico)}`}
+                          </td>
+                          <td data-label="Estado"><span className={`irm-tag ${estadoTag[estado].cls}`}>{estadoTag[estado].label}</span></td>
+                          <td data-label="">
+                            <div className="flex flex-wrap gap-1.5">
+                              <button type="button" className="irm-btn irm-btn-ghost irm-btn-sm" aria-expanded={abierto}
+                                onClick={() => setDetalleId(abierto ? null : r.id)}>
+                                {abierto ? "Ocultar" : "Detalle"}
+                              </button>
+                              {estado === "pendiente" && (
+                                <button className="irm-btn irm-btn-primary irm-btn-sm" disabled={busyId === r.id}
+                                  onClick={() => run(r.id, () => confirmarRegistro(r.id), "Operación confirmada", "Se confirmó la misma operación; no se creó otra fila.")}>
+                                  Confirmar
+                                </button>
+                              )}
+                              {estado === "anulado" ? (
+                                <button className="irm-btn irm-btn-secondary irm-btn-sm" disabled={busyId === r.id}
+                                  onClick={() => run(r.id, () => recuperarRegistro(r.id), "Operación recuperada", "Conserva su folio, cliente y datos originales.")}>
+                                  Recuperar
+                                </button>
+                              ) : (
+                                <button className="irm-btn irm-btn-danger irm-btn-sm" onClick={() => handleAnular(r.id)} disabled={busyId === r.id}>
+                                  {busyId === r.id ? "Aplicando…" : "Anular"}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {abierto && (
+                          <tr>
+                            <td colSpan={9} data-label="" className="!block md:!table-cell bg-accent/50 !text-left">
+                              <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-4 text-[13px] w-full">
+                                {[
+                                  ["Identificador", r.id],
+                                  ["Origen", r.capture_origin ?? "No registrado"],
+                                  ["Registrada", fechaHora(r.created_at)],
+                                  ["Confirmada", fechaHora(r.confirmed_at)],
+                                  ...(r.anulado_at ? [["Anulada", fechaHora(r.anulado_at)]] : []),
+                                  ["Familia", r.family ?? "—"],
+                                  ["Rendimiento aplicado", r.unidad === "pza" ? "No aplica" : r.yield_applied === null ? "Pendiente" : `${(r.yield_applied * 100).toFixed(2)}%`],
+                                  ["Neto estimado", r.unidad === "pza" ? "No aplica" : `${fmt2(calc.kgNetos)} kg`],
+                                  ["Versión de factores", r.factor_version === null ? "No registrada" : String(r.factor_version)],
+                                  ["Factor CO₂e", factor(r.uses_co2, r.factor_co2)],
+                                  ["Factor energía", factor(r.uses_energia, r.factor_energia)],
+                                  ["Factor agua", factor(r.uses_agua, r.factor_agua)],
+                                  ["Factor árboles", factor(r.uses_arboles, r.factor_arboles)],
+                                ].map(([l, val]) => (
+                                  <div key={l}>
+                                    <dt className="text-xs text-muted-foreground">{l}</dt>
+                                    <dd className="font-medium break-all">{val}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {loaded && encontrados.length > POR_PAGINA && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-border">
+              <button className="irm-btn irm-btn-secondary irm-btn-sm" disabled={pagina <= 1} onClick={() => setParam("p", String(pagina - 1))}>Anterior</button>
+              <span className="text-sm tabular-nums">Página {pagina} de {paginas}</span>
+              <button className="irm-btn irm-btn-secondary irm-btn-sm" disabled={pagina >= paginas} onClick={() => setParam("p", String(pagina + 1))}>Siguiente</button>
+            </div>
+          )}
+        </section>
+      </main>
     </div>
   );
 };
