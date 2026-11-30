@@ -4,6 +4,7 @@ import logoAC from "@/assets/logo-ac-recicladores.png";
 import CertificationBlock from "@/components/CertificationBlock";
 import HorizontalBarChart from "@/components/HorizontalBarChart";
 import { formatKPI, esPorPieza } from "@/lib/calculationEngine";
+import { materialToneClass } from "@/lib/materialTone";
 import type { MaterialEntry } from "@/context/EcoMetricsContext";
 import type { KPITotals } from "@/context/EcoMetricsContext";
 
@@ -187,7 +188,7 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
               {confirmedEntries.map((e, i) => {
                 const isBattery = esPorPieza(e.material);
                 return (
-                  <tr key={e.material.code} style={{ background: i % 2 === 0 ? "#FAFAFA" : "white" }}>
+                  <tr key={e.material.code} className={`material-tint ${materialToneClass(e.material.code)}`}>
                     <td className="px-2 py-1 text-gray-400">{i + 1}</td>
                     <td className="px-2 py-1 font-medium">{e.material.name}</td>
                     <td className="px-2 py-1 text-gray-500">{e.material.code}</td>
@@ -244,7 +245,7 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
                       const num = (v: number | null) =>
                         v == null ? "—" : v.toLocaleString("es-MX", { maximumFractionDigits: 2 });
                       return (
-                        <tr key={`${r.materialCode}-${r.month}-${i}`} style={{ background: i % 2 === 0 ? "#FAFAFA" : "white" }}>
+                        <tr key={`${r.materialCode}-${r.month}-${i}`} className={`material-tint ${materialToneClass(r.materialCode)}`}>
                           <td className="px-2 py-1 font-medium">{r.materialName}</td>
                           <td className="px-2 py-1 text-gray-500">{MONTH_NAMES[r.month - 1] ?? r.month}</td>
                           <td className="px-2 py-1 text-right font-semibold">{r.kgBrutos.toLocaleString("es-MX", { maximumFractionDigits: 2 })} {r.unidad === "pza" ? "pzas" : "kg"}</td>

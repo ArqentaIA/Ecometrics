@@ -10,6 +10,7 @@ import ExcelUploadProcessor from "@/components/ExcelUploadProcessor";
 import NuevoClienteModal from "@/components/NuevoClienteModal";
 import { useClientes, type NuevoClienteInput } from "@/hooks/useClientes";
 import { formatKPI, esPorPieza } from "@/lib/calculationEngine";
+import { materialToneClass } from "@/lib/materialTone";
 
 const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const PROVEEDORES = ["Rec. Primario", "Rec. Privado", "Rec. Comercial", "Rec. Industrial", "Otros"];
@@ -487,7 +488,7 @@ const DataCapture = () => {
                 return (
                   <div
                     key={`${captureScopeKey}|${entry.material.code}`}
-                    className={`win-card p-4 transition-all duration-150 ${
+                    className={`win-card material-tint ${materialToneClass(entry.material.code)} p-4 transition-all duration-150 ${
                       entry.isConfirmed
                         ? "border-l-[3px] border-l-primary shadow-[0_2px_12px_-2px_hsl(var(--primary)/0.25)] bg-primary/[0.03]"
                         : state.confirmed
@@ -497,7 +498,7 @@ const DataCapture = () => {
                     style={{ animation: `fadeSlideUp 300ms ${idx * 30}ms both` }}
                   >
                     <div className="flex flex-wrap items-center gap-4">
-                      <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold shrink-0">
+                      <div className="material-number w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0">
                         {idx + 1}
                       </div>
 

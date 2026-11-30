@@ -13,6 +13,9 @@ Alcance: recorrido Acceso → Captura → Registros → Dashboard → Reportes. 
 - [x] Conservar cálculos, permisos, guardado, filtros, trazabilidad y reproducción de reportes.
 - [x] Comprobar pruebas y pantallas disponibles sin modificar datos reales: 26 pruebas pasan; revisión en 1236 y 390 px sin errores ni desbordamiento. Pantallas internas y vista previa del reporte comprobadas con ejemplos aislados, sin escrituras reales; sesión real no disponible.
 
+## Contraste por material
+- [x] Tonos suaves consistentes en Captura, Dashboard, Registros y Reportes; 26 pruebas pasan y revisión en 1236 y 390 px sin errores ni escrituras reales. Validación con cuenta real pendiente.
+
 ## Abierto (requiere decisión o acceso del usuario)
 - [ ] Probar con una cuenta real Dashboard, Captura, Registros, Reportes, Tracking, Tokens e Importación (solo se probaron con datos de ejemplo simulados; no hay acceso automático a cuentas de este backend)
 - [ ] Decidir si el rol Operador debe poder guardar capturas (hoy la pantalla se lo impide: canConfirmCapture = false)

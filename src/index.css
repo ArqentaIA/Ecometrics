@@ -774,3 +774,30 @@
   color: hsl(var(--foreground));
 }
 .legacy-public-gate .irm-light { --card: 0 0% 100%; background: hsl(var(--card)); }
+
+/* Material identity tones: independent from confirmation and validation states. */
+:root {
+  --material-sky-surface: 205 70% 95%;
+  --material-sky-accent: 205 65% 34%;
+  --material-mint-surface: 165 45% 94%;
+  --material-mint-accent: 165 65% 27%;
+  --material-rose-surface: 345 60% 96%;
+  --material-rose-accent: 345 55% 38%;
+  --material-lilac-surface: 275 50% 96%;
+  --material-lilac-accent: 275 45% 38%;
+  --material-gold-surface: 45 75% 94%;
+  --material-gold-accent: 38 75% 28%;
+  --material-teal-surface: 185 50% 94%;
+  --material-teal-accent: 185 65% 27%;
+}
+.material-tone-0 { --material-surface: var(--material-sky-surface); --material-accent: var(--material-sky-accent); }
+.material-tone-1 { --material-surface: var(--material-mint-surface); --material-accent: var(--material-mint-accent); }
+.material-tone-2 { --material-surface: var(--material-rose-surface); --material-accent: var(--material-rose-accent); }
+.material-tone-3 { --material-surface: var(--material-lilac-surface); --material-accent: var(--material-lilac-accent); }
+.material-tone-4 { --material-surface: var(--material-gold-surface); --material-accent: var(--material-gold-accent); }
+.material-tone-5 { --material-surface: var(--material-teal-surface); --material-accent: var(--material-teal-accent); }
+.material-tint { background-color: hsl(var(--material-surface)); }
+.win-card.material-tint { border-top: 2px solid hsl(var(--material-accent) / 0.5); }
+tr.material-tint:hover { background-color: hsl(var(--material-surface)); }
+.material-number { background-color: hsl(var(--material-accent)); color: hsl(var(--primary-foreground)); }
+tr.material-tint td { border-bottom-color: hsl(var(--material-accent) / 0.15); }

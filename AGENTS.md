@@ -17,3 +17,4 @@
 - The Dashboard client filter is applied in `useDashboardFilter` to every figure, and year selectors use `yearOptions(fetchYearRange())`. Why: no figure may ignore the chosen client, and years must come from the data.
 - Global tokens retain the pre-redesign light appearance; logo plates and reports remain light. Why: reverting appearance must not hide logos or affect printable documents.
 - Dashboard and public links reuse the original custom chart components while obtaining values from the current capture aggregation hooks. Why: restoring charts must not restore obsolete calculation paths.
+- Material display tones are derived from the material code through `materialToneClass` and global CSS tokens, independently of status. Why: the same material retains its visual identity across capture, tables, and reopened reports without altering saved data.

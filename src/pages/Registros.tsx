@@ -17,6 +17,7 @@ import { kgToTon } from "@/lib/captureCalc";
 import Navigation from "@/components/Navigation";
 import { toast } from "@/hooks/use-toast";
 import { formatKPI } from "@/lib/calculationEngine";
+import { materialToneClass } from "@/lib/materialTone";
 
 const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
@@ -293,7 +294,7 @@ const Registros = () => {
                   </TableHeader>
                   <TableBody>
                     {registros.map(({ facts: r, calc }) => (
-                      <Fragment key={r.id}><TableRow className="text-[13px]">
+                      <Fragment key={r.id}><TableRow className={`material-tint ${materialToneClass(r.material_code)} text-[13px]`}>
                         <TableCell className="py-2 font-mono text-xs text-muted-foreground" title={r.folio ?? r.id}>
                           {r.folio ?? "—"}
                         </TableCell>
