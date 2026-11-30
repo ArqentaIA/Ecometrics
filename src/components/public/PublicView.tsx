@@ -1,23 +1,41 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { usePublicDashboardFilter } from "@/hooks/usePublicDashboardFilter";
-import { formatKPI } from "@/lib/calculationEngine";
-import logoIRM from "@/assets/logo-imr-gris.png";
-import logoAC from "@/assets/logo-ac-recicladores.png";
+import HeroReincorporacionIndustriaCard from "@/components/HeroReincorporacionIndustriaCard";
+import TreesRingCard from "@/components/charts/TreesRingCard";
+import CO2ImpactCard from "@/components/charts/CO2ImpactCard";
+import EnergyWaveCard from "@/components/charts/EnergyWaveCard";
+import WaterLiquidCard from "@/components/charts/WaterLiquidCard";
+import EconomicImpactCard from "@/components/charts/EconomicImpactCard";
+import HorizontalBar3D from "@/components/charts/HorizontalBar3D";
 
+import acLogo from "@/assets/logo-ac-recicladores.png";
+import logoImrGris from "@/assets/logo-imr-gris.png";
+import { supabase } from "@/integrations/supabase/client";
+
+import { formatKPI } from "@/lib/calculationEngine";
 const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
-/* ---------- Acceso: token y PIN (misma validación que antes) ---------- */
+type KpiKey = "trees" | "co2" | "energy" | "water" | "economic" | "volume" | "reincorporation";
+
+const KPI_OPTIONS: { key: KpiKey; label: string; emoji: string }[] = [
+  { key: "trees", label: "Árboles", emoji: "🌳" },
+  { key: "co2", label: "CO₂ Evitado", emoji: "♻️" },
+  { key: "energy", label: "Energía", emoji: "⚡" },
+  { key: "water", label: "Agua", emoji: "💧" },
+  { key: "economic", label: "Económico", emoji: "💰" },
+  { key: "volume", label: "Volumen", emoji: "📦" },
+  { key: "reincorporation", label: "Reincorporación", emoji: "🏭" },
+];
 
 const GateFrame = ({ children }: { children: ReactNode }) => (
-  <div className="min-h-screen flex flex-col">
+  <div className="legacy-public-gate min-h-screen flex flex-col">
     <div className="h-1.5 bg-nav" />
     <main className="flex-1 flex items-center justify-center px-4 py-10">
-      <div className="irm-panel w-full max-w-[380px] p-7">
+      <div className="win-acrylic-strong rounded-xl w-full max-w-[380px] p-7">
         <div className="irm-light bg-card flex items-center justify-between gap-4 mb-6 px-4 py-3 rounded-[3px]">
-          <img src={logoIRM} alt="IRM Circular Intelligence" className="h-16 w-auto object-contain" />
-          <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-16 w-auto object-contain" />
+          <img src={logoImrGris} alt="IRM Circular Intelligence" className="h-16 w-auto object-contain" />
+          <img src={acLogo} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-16 w-auto object-contain" />
         </div>
         {children}
       </div>
@@ -67,9 +85,10 @@ export const PublicGate = ({ children }: { children: (token: string) => ReactNod
   }, [tokenParam]);
 
   const handlePinSubmit = async (pin: string) => {
+    if (!tokenParam) return;
     setPinError(null);
     setStage("checking-pin");
-    const { data, error } = await supabase.rpc("validate_public_token_with_pin" as any, { _token: tokenParam!, _pin: pin });
+    const { data, error } = await supabase.rpc("validate_public_token_with_pin" as any, { _token: tokenParam, _pin: pin });
     if (!error && data === true) setStage("valid");
     else { setPinError("Código incorrecto. Intente de nuevo."); setStage("pin-required"); }
   };
@@ -88,104 +107,38 @@ export const PublicGate = ({ children }: { children: (token: string) => ReactNod
   if (stage === "pin-required" || stage === "checking-pin")
     return <PinScreen onSubmit={handlePinSubmit} error={pinError} loading={stage === "checking-pin"} />;
 
-  return <>{children(tokenParam!)}</>;
+  if (!tokenParam) return null;
+  return <>{children(tokenParam)}</>;
 };
 
-/* ---------- Contenido ---------- */
 
-type KpiKey = "volume" | "reincorporation" | "economic" | "co2" | "energy" | "water" | "trees";
-
-const KPI_OPTIONS: { key: KpiKey; label: string }[] = [
-  { key: "volume", label: "Masa recuperada" },
-  { key: "reincorporation", label: "Neto reincorporado" },
-  { key: "economic", label: "Valor económico" },
-  { key: "co2", label: "CO₂e" },
-  { key: "energy", label: "Energía" },
-  { key: "water", label: "Agua" },
-  { key: "trees", label: "Árboles" },
-];
-
-interface Monthly { month: number; value: number }
-
-const IndicatorPanel = ({
-  title, value, unit, note, estimado, monthly, selectedMonths, top, topUnit, dashYear,
-}: {
-  title: string; value: string; unit: string; note?: string; estimado?: boolean;
-  monthly: Monthly[]; selectedMonths: number[] | null;
-  top: { name: string; value: number; text: string }[]; topUnit: string; dashYear: number;
-}) => {
-  const max = Math.max(0, ...monthly.map(m => m.value));
-  const topMax = Math.max(0, ...top.map(t => t.value));
-  return (
-    <section className="irm-panel flex flex-col">
-      <div className="irm-panel-head">
-        <h2 className="irm-panel-title">{title}</h2>
-        {estimado && <span className="irm-tag irm-tag-neutral">Estimación</span>}
-      </div>
-      <div className="px-4 pt-3 pb-4">
-        <p className="irm-measure-value">{value}<span className="irm-unit">{unit}</span></p>
-        {note && <p className="irm-note mt-1">{note}</p>}
-      </div>
-      {max > 0 && (
-        <div className="px-4 py-3 border-t border-rule">
-          <p className="irm-label">Por mes · {dashYear}</p>
-          <div className="flex items-end gap-1 h-16" role="img" aria-label={`${title} por mes en ${dashYear}`}>
-            {monthly.map(m => {
-              const activo = selectedMonths === null || selectedMonths.includes(m.month);
-              return (
-                <div key={m.month} className="flex-1 h-full flex items-end" title={`${MONTHS[m.month - 1]}: ${m.value.toLocaleString("es-MX", { maximumFractionDigits: 2 })} ${unit}`}>
-                  <span className={`block w-full ${activo ? "bg-primary" : "bg-input"}`} style={{ height: `${(m.value / max) * 100}%`, minHeight: m.value > 0 ? 2 : 0 }} />
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex gap-1 mt-1">
-            {MONTHS.map(m => <span key={m} className="flex-1 text-center text-[10px] text-muted-foreground">{m[0]}</span>)}
-          </div>
-        </div>
-      )}
-      {top.length > 0 && (
-        <div className="px-4 py-3 border-t border-rule mt-auto">
-          <p className="irm-label">Principales materiales ({topUnit})</p>
-          <ul className="space-y-1.5">
-            {top.map(t => (
-              <li key={t.name} className="text-[13px]">
-                <div className="flex justify-between gap-3">
-                  <span className="truncate">{t.name}</span>
-                  <span className="tabular-nums font-medium">{t.text}</span>
-                </div>
-                <div className="irm-bar mt-0.5" aria-hidden="true"><span style={{ width: `${topMax > 0 ? (t.value / topMax) * 100 : 0}%` }} /></div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
-  );
-};
-
-/**
- * Vista pública de solo lectura.
- * mode "kpis": solo indicadores, con selección de cuáles ver.
- * mode "full": indicadores y detalle por material.
- */
 export const PublicContent = ({ token, mode, initialKpis }: { token: string; mode: "kpis" | "full"; initialKpis?: string | null }) => {
   const {
     dashYear, setDashYear, selectedMonths, toggleMonth, clearSelection, isAllMonths,
-    confirmedTotals: totals, materialEntries, confirmedEntries,
-    allMonthsEconomic, allMonthsCo2, allMonthsEnergia, allMonthsArboles, allMonthsAgua, allMonthsKgNetos,
+    confirmedTotals: totals, confirmedEntries, materialEntries,
+    monthlyEconomic, allMonthsEconomic,
+    monthlyCo2, allMonthsCo2,
+    monthlyEnergia, allMonthsEnergia,
+    monthlyArboles, allMonthsArboles,
+    monthlyAgua,
+    monthlyKgNetos, allMonthsKgNetos,
     loading, lastUpdated, catalogLoading, error, hasLoaded,
   } = usePublicDashboardFilter(token);
 
-  const pedido = (initialKpis ?? "").split(",").filter(k => KPI_OPTIONS.some(o => o.key === k)) as KpiKey[];
-  // Compatibilidad con enlaces anteriores (trees, co2, energy, water, economic, volume, reincorporation)
-  const [visible, setVisible] = useState<Set<KpiKey>>(new Set(pedido.length ? pedido : KPI_OPTIONS.map(o => o.key)));
-  const toggle = (k: KpiKey) =>
+  const initialSet = new Set<KpiKey>(
+    (initialKpis?.split(",").filter(Boolean) as KpiKey[] | undefined)?.length
+      ? ((initialKpis ?? "").split(",") as KpiKey[])
+      : KPI_OPTIONS.map(o => o.key)
+  );
+  const [visible, setVisible] = useState<Set<KpiKey>>(initialSet);
+
+  const toggle = (k: KpiKey) => {
     setVisible(prev => {
       const next = new Set(prev);
       if (next.has(k)) next.delete(k); else next.add(k);
       return next;
     });
+  };
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   useEffect(() => {
@@ -193,146 +146,152 @@ export const PublicContent = ({ token, mode, initialKpis }: { token: string; mod
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
-  const fullscreenDisponible = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
   const toggleFullscreen = async () => {
     try {
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
       else await document.exitFullscreen();
-    } catch { /* el navegador rechazó la solicitud */ }
+    } catch (e) { /* noop */ }
   };
 
-  const periodLabel = isAllMonths ? `Acumulado ${dashYear}` : selectedMonths!.map(m => MONTHS[m - 1]).join(", ") + ` ${dashYear}`;
-  const pesados = confirmedEntries.filter(e => e.material.unidad !== "pza");
-  const hasAnyAgua = confirmedEntries.some(e => e.kpis.uses_agua && e.kpis.agua > 0);
-  const top3 = (get: (e: typeof confirmedEntries[number]) => number, fmt: (n: number) => string, src = pesados) =>
-    src.filter(e => get(e) > 0).sort((a, b) => get(b) - get(a)).slice(0, 3)
-      .map(e => ({ name: e.material.name, value: get(e), text: fmt(get(e)) }));
-  const dato = (t: string) => (hasLoaded ? t : "—");
-  const show = (k: KpiKey) => mode === "full" || visible.has(k);
-  const rendimiento = totals.kgBrutos > 0 ? totals.kgNetos / totals.kgBrutos : null;
-  const tabla = materialEntries.filter(e => e.isConfirmed && e.kg > 0);
+  const periodLabel = isAllMonths ? `Acumulado ${dashYear}` : (selectedMonths ?? []).map(m => MONTHS[m - 1]).join(", ") + ` ${dashYear}`;
 
-  const comunes = { selectedMonths, dashYear };
+  const hasAnyAgua = confirmedEntries.some(e => e.kpis.uses_agua && e.kpis.agua > 0);
+  const tabla = materialEntries.filter(e => e.isConfirmed && e.kg > 0);
+  const rendimiento = totals.kgBrutos > 0 ? totals.kgNetos / totals.kgBrutos : null;
+  const dato = (t: string) => hasLoaded ? t : "—";
+  if (catalogLoading || (loading && !hasLoaded))
+    return <div className="min-h-screen bg-background flex items-center justify-center"><span className="text-muted-foreground">Cargando indicadores…</span></div>;
 
   return (
     <div className="min-h-screen">
-      <header className="irm-light bg-card border-b border-border">
-        <div className="irm-page !pb-0 h-[76px] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <img src={logoIRM} alt="IRM Circular Intelligence" className="h-12 sm:h-16 w-auto object-contain shrink-0" />
-            <span className="hidden sm:block pl-3 border-l border-border text-[13px] font-medium text-muted-foreground">Circular Intelligence</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-12 sm:h-16 w-auto object-contain shrink-0" />
-            {fullscreenDisponible && (
-              <button onClick={toggleFullscreen} className="irm-btn irm-btn-secondary irm-btn-sm" aria-pressed={isFullscreen}>
-                {isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
-              </button>
-            )}
+      {/* Hero */}
+      <section className="relative overflow-hidden" style={{
+        background: "linear-gradient(135deg, hsl(120 30% 82% / 0.5), hsl(90 25% 86% / 0.5))",
+        borderBottom: "1px solid rgba(0,0,0,0.04)",
+      }}>
+        <div className="absolute inset-0 pointer-events-none hidden md:block">
+          <img src={acLogo} alt="" className="absolute right-[120px] top-1/2 -translate-y-1/2 h-[85%] object-contain object-right" style={{ width: "22%", opacity: 0.95 }} />
+          <div className="absolute inset-0" style={{ background: "linear-gradient(to right, hsl(120 30% 82%) 35%, hsl(120 30% 82% / 0.6) 50%, transparent 75%)" }} />
+        </div>
+        <div className="max-w-7xl mx-auto px-5 py-5 flex flex-wrap items-center gap-6 relative z-10">
+          <img src={logoImrGris} alt="IRM Circular Intelligence" className="h-20 w-auto object-contain" />
+          <img src={acLogo} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-16 w-auto object-contain md:hidden" />
+          <div className="flex-1 text-center" >
+            <h1 className="font-heading text-[28px] font-bold text-foreground tracking-tight uppercase">IRM CIRCULAR INTELLIGENCE.</h1>
           </div>
         </div>
-      </header>
-      <div className="h-1.5 bg-nav" />
+      </section>
 
-      <main className="irm-page">
-        <header className="pt-6 pb-4">
-          <p className="irm-eyebrow mb-1">Vista pública · solo lectura</p>
-          <h1 className="irm-page-title">{mode === "kpis" ? "Indicadores clave de impacto" : "Balance de materiales"}</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground" role="status">
-            {periodLabel} · capturas confirmadas
-            {catalogLoading || (loading && !hasLoaded) ? " · cargando datos…" : ` · consulta: ${lastUpdated.toLocaleString("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`}
-          </p>
-        </header>
-
-        {error && (
-          <div className="irm-alert irm-alert-danger mb-4" role="alert">
-            No se pudieron consultar los datos: {error}. {hasLoaded ? "Se muestran los últimos datos obtenidos." : "No hay cifras que mostrar."}
+      {/* Months */}
+      <div className="bg-filter-bar text-filter-bar-foreground">
+        <div className="max-w-7xl mx-auto px-5 py-3 flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap gap-0.5 bg-filter-bar-foreground/10 rounded-lg p-0.5">
+            {MONTHS.map((m, i) => {
+              const monthNum = i + 1;
+              const isActive = isAllMonths || (selectedMonths?.includes(monthNum) ?? false);
+              return (
+                <button key={m} onClick={() => toggleMonth(monthNum)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${isActive ? "bg-primary text-primary-foreground shadow-sm" : "text-filter-bar-foreground/60 hover:text-filter-bar-foreground hover:bg-filter-bar-foreground/15"}`}>
+                  {m}
+                </button>
+              );
+            })}
           </div>
-        )}
-
-        <section aria-label="Periodo" className="irm-panel mb-4 p-4 grid gap-x-8 gap-y-4 lg:grid-cols-[auto_1fr]">
-          <div>
-            <span className="irm-label">Periodo · {periodLabel}</span>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="irm-seg" role="group" aria-label="Año">
-                <button type="button" onClick={() => setDashYear(dashYear - 1)} aria-label="Año anterior">−</button>
-                <span className="px-3 flex items-center text-sm font-semibold tabular-nums border-r border-rule">{dashYear}</span>
-                <button type="button" onClick={() => setDashYear(dashYear + 1)} aria-label="Año siguiente">+</button>
-              </div>
-              <div className="irm-seg" role="group" aria-label="Meses del periodo">
-                {MONTHS.map((m, i) => (
-                  <button key={m} type="button" aria-pressed={!isAllMonths && (selectedMonths?.includes(i + 1) ?? false)} onClick={() => toggleMonth(i + 1)}>{m}</button>
-                ))}
-              </div>
-              {!isAllMonths && <button type="button" onClick={clearSelection} className="irm-btn irm-btn-ghost irm-btn-sm">Ver año completo</button>}
-            </div>
+          <div className="flex items-center gap-0.5 bg-filter-bar-foreground/10 rounded-lg p-0.5">
+            <button onClick={() => setDashYear(dashYear - 1)} className="px-2 py-1 text-xs rounded-md text-filter-bar-foreground/80 hover:bg-filter-bar-foreground/15">−</button>
+            <span className="px-3 py-1 text-sm font-semibold text-filter-bar-foreground">{dashYear}</span>
+            <button onClick={() => setDashYear(dashYear + 1)} className="px-2 py-1 text-xs rounded-md text-filter-bar-foreground/80 hover:bg-filter-bar-foreground/15">+</button>
           </div>
-          {mode === "kpis" && (
-            <div>
-              <span className="irm-label">Indicadores visibles</span>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="irm-seg" role="group" aria-label="Indicadores visibles">
-                  {KPI_OPTIONS.filter(o => o.key !== "water" || hasAnyAgua).map(o => (
-                    <button key={o.key} type="button" aria-pressed={visible.has(o.key)} onClick={() => toggle(o.key)} className="!px-3">{o.label}</button>
-                  ))}
-                </div>
-                <button type="button" onClick={() => setVisible(new Set(KPI_OPTIONS.map(o => o.key)))} className="irm-btn irm-btn-ghost irm-btn-sm">Ver todos</button>
-                <button type="button" onClick={() => setVisible(new Set())} className="irm-btn irm-btn-ghost irm-btn-sm">Ocultar todos</button>
-              </div>
+          {!isAllMonths && (
+            <button onClick={clearSelection} className="px-3 py-1.5 rounded-md text-xs font-medium bg-filter-bar-foreground/10 text-filter-bar-foreground/80 hover:bg-filter-bar-foreground/20">
+              ✕ Limpiar selección
+            </button>
+          )}
+          <span className="ml-auto text-xs text-filter-bar-foreground/70 font-medium">{periodLabel}</span>
+        </div>
+      </div>
+
+      {/* Dynamic KPI visibility chips */}
+      <div className="max-w-7xl mx-auto px-5 pt-4">
+        <div className="win-card p-3 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mr-2">Mostrar:</span>
+          {KPI_OPTIONS.filter(o => o.key !== "water" || hasAnyAgua).map(o => {
+            const active = visible.has(o.key);
+            return (
+              <button key={o.key} onClick={() => toggle(o.key)}
+                className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all border ${active ? "bg-primary text-primary-foreground border-primary shadow-sm" : "bg-transparent text-muted-foreground border-border hover:bg-accent"}`}>
+                <span className="mr-1">{o.emoji}</span>{o.label}
+              </button>
+            );
+          })}
+          <button onClick={() => setVisible(new Set(KPI_OPTIONS.map(o => o.key)))}
+            className="ml-auto text-[11px] text-primary font-medium hover:underline">Mostrar todos</button>
+          <button onClick={() => setVisible(new Set())}
+            className="text-[11px] text-muted-foreground font-medium hover:underline">Ocultar todos</button>
+          <button onClick={toggleFullscreen}
+            title={isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+            className="ml-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-primary/10 text-primary border-primary/30 hover:bg-primary/20 transition-all">
+            {isFullscreen ? "🗗 Salir" : "⛶ Pantalla completa"}
+          </button>
+        </div>
+      </div>
+
+      {error && <p className="max-w-7xl mx-auto px-5 text-destructive" role="alert">No se pudieron consultar los datos: {error}.</p>}
+      {/* KPIs */}
+      <section className="max-w-7xl mx-auto px-5 mb-7 mt-4">
+        <h2 className="font-heading text-lg font-bold tracking-tight mb-1">📊 Indicadores Clave de Impacto</h2>
+        <p className="text-[10px] text-muted-foreground italic mb-3">
+          Indicadores consolidados de capturas confirmadas ({periodLabel}). Base de cálculo: kg netos.
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {(mode === "full" || visible.has("trees")) && (
+            <TreesRingCard value={totals.arboles} target={800} monthlyData={monthlyArboles} allMonthsData={allMonthsArboles} periodLabel={periodLabel} dashYear={dashYear} />
+          )}
+          {(mode === "full" || visible.has("co2")) && (
+            <CO2ImpactCard total={totals.co2} monthlyData={monthlyCo2} allMonthsData={allMonthsCo2} periodLabel={periodLabel} dashYear={dashYear}
+              topMaterials={confirmedEntries.filter(e => e.kpis.co2 > 0).sort((a, b) => b.kpis.co2 - a.kpis.co2).slice(0, 3).map(e => ({ name: e.material.name, co2: e.kpis.co2 }))} />
+          )}
+          {(mode === "full" || visible.has("energy")) && (
+            <EnergyWaveCard total={totals.energia} monthlyData={monthlyEnergia} allMonthsData={allMonthsEnergia} periodLabel={periodLabel} dashYear={dashYear}
+              topMaterials={confirmedEntries.filter(e => e.kpis.energia > 0).sort((a, b) => b.kpis.energia - a.kpis.energia).slice(0, 3).map(e => ({ name: e.material.name, energia: e.kpis.energia }))} />
+          )}
+          {(mode === "full" || visible.has("water")) && hasAnyAgua && (
+            <WaterLiquidCard value={totals.agua} monthlyData={monthlyAgua} periodLabel={periodLabel} dashYear={dashYear}
+              confirmedEntries={confirmedEntries.map(e => ({ materialName: e.material.name, agua: e.kpis.agua, kgBrutos: e.kg }))}
+              lastUpdated={lastUpdated} />
+          )}
+          {(mode === "full" || visible.has("economic")) && (
+            <EconomicImpactCard total={totals.economicImpact} monthlyData={monthlyEconomic} allMonthsData={allMonthsEconomic} periodLabel={periodLabel} color="#9333EA" dashYear={dashYear}
+              topMaterials={confirmedEntries.filter(e => e.kpis.economic_impact > 0).sort((a, b) => b.kpis.economic_impact - a.kpis.economic_impact).slice(0, 3)
+                .map((e, i) => ({ name: e.material.name, value: e.kpis.economic_impact, color: ["#22C55E", "#3B82F6", "#F59E0B"][i % 3] }))} />
+          )}
+          {(mode === "full" || visible.has("volume")) && (
+            <HorizontalBar3D emoji="📦" title="Volumen Total de Material Recuperado"
+              segments={confirmedEntries.filter(e => e.material.unidad !== "pza").sort((a, b) => b.kg - a.kg).slice(0, 8).map((e, i) => ({
+                label: e.material.code, value: e.kg, color: ["#22C55E", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#06B6D4", "#F97316", "#EC4899"][i % 8],
+              }))}
+              extraSegments={confirmedEntries.filter(e => e.material.unidad !== "pza").sort((a, b) => b.kg - a.kg).slice(8).map(e => ({ label: e.material.code, value: e.kg, color: "#94A3B8" }))}
+              unit="kg totales" />
+          )}
+          {(mode === "full" || visible.has("reincorporation")) && (
+            <div className="lg:col-span-3">
+              <HeroReincorporacionIndustriaCard
+                totalKgBrutos={totals.kgBrutos} totalKgNetos={totals.kgNetos} confirmedEntries={confirmedEntries}
+                monthlyKgNetos={monthlyKgNetos} allMonthsKgNetos={allMonthsKgNetos}
+                lastUpdated={lastUpdated} periodLabel={periodLabel} dashYear={dashYear} />
             </div>
           )}
-        </section>
-
-        {hasLoaded && confirmedEntries.length === 0 ? (
-          <p className="irm-panel irm-empty">Sin registros confirmados en {periodLabel}.</p>
-        ) : mode === "kpis" && visible.size === 0 ? (
-          <p className="irm-panel irm-empty">Ningún indicador seleccionado. Elija los indicadores que desea ver.</p>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {show("volume") && (
-              <IndicatorPanel {...comunes} title="Masa recuperada" value={dato(formatKPI("kg_brutos", totals.kgBrutos))} unit="kg"
-                note={totals.piezas > 0 ? `+ ${totals.piezas.toLocaleString("es-MX")} pza, fuera de la masa` : "Masa bruta de materiales pesados"}
-                monthly={[]} topUnit="kg"
-                top={top3(e => e.kg, n => formatKPI("kg_brutos", n))} />
-            )}
-            {show("reincorporation") && (
-              <IndicatorPanel {...comunes} title="Neto reincorporado a la industria" estimado value={dato(formatKPI("kg_netos", totals.kgNetos))} unit="kg"
-                note={rendimiento !== null ? `Rendimiento agregado ${(rendimiento * 100).toFixed(1)}% de la masa bruta` : "Bruto × rendimiento aplicado"}
-                monthly={allMonthsKgNetos} topUnit="kg"
-                top={top3(e => e.kpis.kg_netos, n => formatKPI("kg_netos", n))} />
-            )}
-            {show("economic") && (
-              <IndicatorPanel {...comunes} title="Valor económico registrado" value={dato(`$${formatKPI("economic_impact", totals.economicImpact)}`)} unit="MXN"
-                note="Cantidad × precio registrado" monthly={allMonthsEconomic} topUnit="MXN"
-                top={top3(e => e.kpis.economic_impact, n => `$${formatKPI("economic_impact", n)}`, confirmedEntries)} />
-            )}
-            {show("co2") && (
-              <IndicatorPanel {...comunes} title="CO₂e evitado" estimado value={dato(formatKPI("co2", totals.co2))} unit="kg"
-                note={`= ${dato((totals.co2 / 1000).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} t CO₂e`}
-                monthly={allMonthsCo2} topUnit="kg CO₂e"
-                top={top3(e => e.kpis.co2, n => formatKPI("co2", n))} />
-            )}
-            {show("energy") && (
-              <IndicatorPanel {...comunes} title="Energía ahorrada" estimado value={dato(formatKPI("energia", totals.energia))} unit="kWh"
-                monthly={allMonthsEnergia} topUnit="kWh"
-                top={top3(e => e.kpis.energia, n => formatKPI("energia", n))} />
-            )}
-            {show("water") && hasAnyAgua && (
-              <IndicatorPanel {...comunes} title="Agua conservada" estimado value={dato(formatKPI("agua", totals.agua))} unit="L"
-                monthly={allMonthsAgua} topUnit="L"
-                top={top3(e => e.kpis.agua, n => formatKPI("agua", n))} />
-            )}
-            {show("trees") && (
-              <IndicatorPanel {...comunes} title="Árboles preservados" estimado value={dato(formatKPI("arboles", totals.arboles))} unit="árboles"
-                monthly={allMonthsArboles} topUnit="árboles"
-                top={top3(e => e.kpis.arboles, n => formatKPI("arboles", n))} />
-            )}
-          </div>
-        )}
+          {visible.size === 0 && (
+            <div className="lg:col-span-3 text-center py-16 text-muted-foreground text-sm">
+              Selecciona al menos un indicador para visualizar.
+            </div>
+          )}
+        </div>
+      </section>
 
         {mode === "full" && tabla.length > 0 && (
-          <section aria-labelledby="pub-detalle" className="irm-panel mt-4">
-            <div className="irm-panel-head">
+          <section aria-labelledby="pub-detalle" className="win-card max-w-7xl mx-auto mt-4 mb-7">
+            <div className="p-4">
               <div>
                 <h2 id="pub-detalle" className="irm-panel-title">Detalle por material</h2>
                 <p className="irm-note">{periodLabel} · capturas confirmadas · valores ambientales estimados</p>
@@ -392,13 +351,12 @@ export const PublicContent = ({ token, mode, initialKpis }: { token: string; mod
           </section>
         )}
 
-        <footer className="mt-8 pt-4 border-t border-border text-xs text-muted-foreground space-y-1.5 max-w-5xl">
-          <p>Neto estimado = masa bruta × rendimiento aplicado. Las piezas se presentan aparte y no suman kg. Solo capturas confirmadas.</p>
-          <p>
-            Los factores de conversión utilizados se basan en metodologías y referencias técnicas reconocidas internacionalmente, como el GHG Protocol, la EPA Waste Reduction Model (WARM) v16 (diciembre 2023) y literatura especializada del sector de reciclaje, lo que permite estimar de forma consistente y verificable los impactos ambientales asociados a la recuperación de materiales.
-          </p>
-        </footer>
-      </main>
+
+      <footer className="max-w-7xl mx-auto px-5 pb-10 pt-4">
+        <p className="text-[10px] leading-relaxed text-muted-foreground/60 text-center max-w-4xl mx-auto">
+          Los factores de conversión utilizados se basan en metodologías reconocidas internacionalmente (GHG Protocol, EPA WARM v16).
+        </p>
+      </footer>
     </div>
   );
 };

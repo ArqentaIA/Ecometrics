@@ -93,7 +93,7 @@ const ReportReopenModal = ({ folio, onClose }: Props) => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center sm:pt-8 sm:pb-8 overflow-y-auto win-overlay" role="dialog" aria-modal="true" aria-labelledby="reab-titulo">
-      <div className="bg-card border border-border shadow-xl max-w-[980px] w-full sm:mx-4 overflow-hidden">
+      <div className="bg-card rounded-xl shadow-2xl max-w-[960px] w-full mx-4 overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-border">
           <div className="min-w-0">
             <p className="irm-eyebrow">Reporte emitido</p>
@@ -126,7 +126,7 @@ const ReportReopenModal = ({ folio, onClose }: Props) => {
                   ? "Se muestra el contenido registrado al emitir. La huella SHA-256 coincide con la del registro."
                   : "El contenido registrado no coincide con la huella del reporte. No utilice esta copia."}
               </p>
-              <div className="border border-border overflow-auto max-h-[70vh] bg-white">
+              <div className="border border-border rounded-lg overflow-auto max-h-[70vh] bg-white">
                 <ReportView
                   ref={reportRef}
                   clientType={view.clientType}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Navigation from "@/components/Navigation";
-import PageHeader from "@/components/PageHeader";
+import logoAC from "@/assets/logo-ac-recicladores.png";
+import logoIMR from "@/assets/logo-imr.png";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -113,7 +114,7 @@ const TrackingDashboard = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [counter, setCounter] = useState(1);
 
-  const route = routes.find((r) => r.id === selectedId)!;
+  const route = routes.find((r) => r.id === selectedId) ?? routes[0];
 
   const updateRoute = (id: string, fn: (r: SimRoute) => SimRoute) =>
     setRoutes((rs) => rs.map((r) => (r.id === id ? fn(r) : r)));
@@ -203,174 +204,187 @@ const TrackingDashboard = () => {
   const completed = route.points.filter((p) => p.status === "completado").length;
   const total = route.points.length;
 
-  const ROUTE_STATUS: Record<RouteStatus, { label: string; cls: string }> = {
-    programada: { label: "Programada", cls: "irm-tag-neutral" },
-    en_curso: { label: "En curso", cls: "irm-tag-info" },
-    pausada: { label: "Pausada", cls: "irm-tag-warn" },
-    finalizada: { label: "Finalizada", cls: "irm-tag-ok" },
-  };
-  const POINT_STATUS: Record<PointStatus, { label: string; cls: string }> = {
-    pendiente: { label: "Pendiente", cls: "irm-tag-neutral" },
-    en_atencion: { label: "En atención", cls: "irm-tag-warn" },
-    completado: { label: "Completada", cls: "irm-tag-ok" },
-  };
-  const motivoIniciar = route.points.length === 0
-    ? "Agregue al menos una parada para iniciar la ruta."
-    : route.status === "en_curso" ? "La ruta ya está en curso." : null;
-
   return (
     <div className="min-h-screen">
       <Navigation />
-      <main className="irm-page">
-        <PageHeader
-          module="Tracking"
-          title="Control de rutas"
-          context={
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>Logística de recolección · Querétaro</span>
-              <span className="irm-tag irm-tag-warn">Modo demostración</span>
-            </span>
-          }
-        />
-        <p className="irm-alert irm-alert-info mb-4">
-          Las rutas, posiciones y paradas de esta pantalla son datos de demostración: no provienen de una señal GPS y no se guardan.
-        </p>
+      <main className="max-w-7xl mx-auto px-5 py-6">
+        <div className="text-center mb-4">
+          <h1 className="font-heading text-[24px] font-bold text-foreground tracking-tight uppercase">IRM Circular Intelligence</h1>
+        </div>
+        <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Módulo operativo</p>
+            <h1 className="text-2xl font-bold text-foreground">Tracking Operativo</h1>
+            <p className="text-sm font-medium text-primary italic mt-0.5">
+              La trazabilidad que respalda cada operación.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Logística de recolección industrial · <span className="text-primary font-medium">Modo demostración · sin señal GPS conectada</span>
+            </p>
+          </div>
+          <div className="flex items-center gap-6 shrink-0">
+            <img src={logoIMR} alt="IRM Circular Intelligence" className="h-20 w-auto object-contain" />
+            <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-20 w-auto object-contain" />
+          </div>
+        </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_330px] gap-4 items-start">
-          {/* Rutas */}
-          <aside aria-labelledby="trk-rutas" className="irm-panel">
-            <div className="irm-panel-head"><h2 id="trk-rutas" className="irm-panel-title">Rutas</h2><span className="text-sm text-muted-foreground tabular-nums">{routes.length}</span></div>
-            <ul>
-              {routes.map((r) => {
-                const done = r.points.filter((p) => p.status === "completado").length;
-                const isActive = r.id === selectedId;
-                return (
-                  <li key={r.id} className="border-b border-rule last:border-b-0">
-                    <button
-                      onClick={() => setSelectedId(r.id)}
-                      aria-pressed={isActive}
-                      className={`w-full text-left px-4 py-3 border-l-[3px] ${isActive ? "border-l-primary bg-accent" : "border-l-transparent hover:bg-accent/60"}`}
+        <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5">
+          {/* Sidebar de rutas */}
+          <aside className="space-y-2">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2 font-semibold">
+              Rutas activas
+            </p>
+            {routes.map((r) => {
+              const done = r.points.filter((p) => p.status === "completado").length;
+              const isActive = r.id === selectedId;
+              return (
+                <button
+                  key={r.id}
+                  onClick={() => setSelectedId(r.id)}
+                  className={`w-full text-left p-3 rounded-lg border transition-all ${
+                    isActive ? "bg-primary/10 border-primary shadow-sm" : "bg-card border-border hover:bg-accent"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold">{r.nombre}</span>
+                    <span
+                      className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${
+                        r.status === "finalizada"
+                          ? "bg-green-100 text-green-800"
+                          : r.status === "en_curso"
+                          ? "bg-blue-100 text-blue-800"
+                          : r.status === "pausada"
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold">{r.nombre}</span>
-                        <span className="text-xs text-muted-foreground font-mono">{r.id}</span>
-                      </div>
-                      <p className="text-[13px] text-muted-foreground mt-0.5">Operador: {r.operador}</p>
-                      <div className="flex items-center justify-between gap-2 mt-2">
-                        <span className={`irm-tag ${ROUTE_STATUS[r.status].cls}`}>{ROUTE_STATUS[r.status].label}</span>
-                        <span className="text-xs tabular-nums text-muted-foreground">
-                          {r.points.length === 0 ? "Sin paradas" : `${done} de ${r.points.length} paradas`}
-                        </span>
-                      </div>
-                      {r.points.length > 0 && (
-                        <div className="irm-bar mt-2" aria-hidden="true"><span style={{ width: `${(done / r.points.length) * 100}%` }} /></div>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                      {r.status.replace("_", " ")}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">{r.operador}</p>
+                  <div className="flex items-center justify-between mt-2 text-[10px]">
+                    <span className="text-muted-foreground">
+                      {done}/{r.points.length} puntos
+                    </span>
+                    <span className="text-muted-foreground">{r.id}</span>
+                  </div>
+                  <div className="h-1.5 bg-muted rounded-full mt-1.5 overflow-hidden">
+                    <div
+                      className="h-full bg-primary transition-all"
+                      style={{ width: `${(done / Math.max(r.points.length, 1)) * 100}%` }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
           </aside>
 
-          {/* Mapa */}
-          <section aria-labelledby="trk-mapa" className="irm-panel min-w-0">
-            <div className="irm-panel-head">
+          {/* Panel principal */}
+          <section>
+            {/* Header de ruta + controles */}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
               <div>
-                <h2 id="trk-mapa" className="irm-panel-title">{route.nombre}</h2>
-                <p className="irm-note">
-                  Operador: {route.operador} · {total === 0 ? "sin paradas" : `${completed} de ${total} paradas completadas`}
+                <h2 className="text-lg font-bold">{route.nombre}</h2>
+                <p className="text-xs text-muted-foreground">
+                  {route.operador} · {completed}/{total} puntos · Estado: <span className="font-semibold capitalize">{route.status.replace("_", " ")}</span>
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  className="irm-btn irm-btn-primary irm-btn-sm"
-                  disabled={motivoIniciar !== null}
-                  onClick={() => { setRouteStatus("en_curso"); toast({ title: "Ruta iniciada", description: route.nombre }); }}
+                <Button
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-700 text-white"
+                  disabled={route.status === "en_curso" || route.points.length === 0}
+                  onClick={() => { setRouteStatus("en_curso"); toast({ title: "Ruta iniciada" }); }}
                 >
-                  {route.status === "pausada" ? "Reanudar ruta" : "Iniciar ruta"}
-                </button>
-                <button
-                  className="irm-btn irm-btn-secondary irm-btn-sm"
+                  ▶ Iniciar Ruta
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
                   disabled={route.status !== "en_curso"}
-                  title={route.status !== "en_curso" ? "Solo se puede pausar una ruta en curso" : undefined}
-                  onClick={() => { setRouteStatus("pausada"); toast({ title: "Ruta pausada", description: route.nombre }); }}
+                  onClick={() => { setRouteStatus("pausada"); toast({ title: "Ruta pausada" }); }}
                 >
-                  Pausar
-                </button>
-                <button
-                  className="irm-btn irm-btn-danger irm-btn-sm"
+                  ⏸ Pausar
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
                   disabled={route.status === "finalizada" || route.status === "programada"}
-                  title={route.status === "programada" ? "La ruta aún no se ha iniciado" : route.status === "finalizada" ? "La ruta ya está finalizada" : undefined}
-                  onClick={() => { setRouteStatus("finalizada"); toast({ title: "Ruta finalizada", description: route.nombre }); }}
+                  onClick={() => { setRouteStatus("finalizada"); toast({ title: "Ruta finalizada" }); }}
                 >
-                  Finalizar
-                </button>
+                  ⏹ Finalizar
+                </Button>
               </div>
             </div>
-            {motivoIniciar && route.status !== "en_curso" && (
-              <p className="text-xs text-warning font-medium px-4 py-2 border-b border-rule">{motivoIniciar}</p>
-            )}
+
+            {/* Selector de cliente + agregar */}
+            <div className="bg-card border border-border rounded-lg p-3 mb-3 flex flex-wrap items-center gap-3">
+              <div className="flex-1 min-w-[240px]">
+                <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+                  Seleccionar cliente
+                </label>
+                <Select value={clienteSel} onValueChange={(v) => { setClienteSel(v); addClienteFromCatalog(v); }}>
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder="Elige un cliente reciclador..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CLIENTES_CATALOGO.map((c) => (
+                      <SelectItem key={c.nombre} value={c.nombre}>{c.nombre}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button onClick={() => setModalOpen(true)} className="self-end">
+                + Agregar Cliente
+              </Button>
+            </div>
+
+            {/* Mapa simulado */}
             <SimMap route={route} />
-            <dl className="grid grid-cols-2 md:grid-cols-4 text-sm border-t border-border">
-              {[
-                ["Estado", ROUTE_STATUS[route.status].label],
-                ["Posición (demostración)", `${route.op_lat.toFixed(4)}, ${route.op_lng.toFixed(4)}`],
-                ["Señal", "Sin señal GPS conectada"],
-                ["Actualización", route.status === "en_curso" ? "Cada 5 s mientras está en curso" : "Detenida"],
-              ].map(([l, val]) => (
-                <div key={l} className="px-4 py-2.5 border-r border-rule last:border-r-0">
-                  <dt className="text-xs text-muted-foreground">{l}</dt>
-                  <dd className="font-medium tabular-nums">{val}</dd>
+
+            {/* Tarjetas de puntos */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
+              {route.points.length === 0 && (
+                <div className="col-span-full text-center text-sm text-muted-foreground py-8 border border-dashed border-border rounded-lg">
+                  Sin clientes en esta ruta. Agrega clientes desde el selector o el botón <strong>+ Agregar Cliente</strong>.
+                </div>
+              )}
+              {route.points.map((p, idx) => (
+                <div key={p.id} className="bg-card border border-border rounded-lg p-3 shadow-sm">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white ${
+                        p.status === "completado" ? "bg-green-600" : p.status === "en_atencion" ? "bg-amber-500" : "bg-slate-400"
+                      }`}
+                    >
+                      {idx + 1}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold truncate">{p.nombre}</p>
+                      <p className="text-[10px] text-muted-foreground">{p.id} · {p.municipio ?? "Querétaro"}</p>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-2 capitalize">
+                    Estado: <span className="font-semibold">{p.status.replace("_", " ")}</span>
+                  </p>
+                  {p.status !== "completado" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full mt-2 h-8 text-xs"
+                      onClick={() => completePoint(p.id)}
+                    >
+                      ✓ Marcar completado
+                    </Button>
+                  )}
                 </div>
               ))}
-            </dl>
-          </section>
+            </div>
 
-          {/* Plan de paradas */}
-          <aside aria-labelledby="trk-paradas" className="irm-panel lg:col-span-2 xl:col-span-1">
-            <div className="irm-panel-head">
-              <h2 id="trk-paradas" className="irm-panel-title">Plan de paradas</h2>
-              <span className="text-sm text-muted-foreground tabular-nums">{total}</span>
-            </div>
-            <div className="p-4 border-b border-border space-y-2">
-              <span className="irm-label">Agregar parada a {route.nombre}</span>
-              <Select value={clienteSel} onValueChange={(v) => { setClienteSel(v); addClienteFromCatalog(v); }}>
-                <SelectTrigger aria-label="Cliente del catálogo"><SelectValue placeholder="Elegir cliente del catálogo…" /></SelectTrigger>
-                <SelectContent>
-                  {CLIENTES_CATALOGO.map((c) => (
-                    <SelectItem key={c.nombre} value={c.nombre}>{c.nombre}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <button onClick={() => setModalOpen(true)} className="irm-btn irm-btn-secondary w-full">Agregar cliente nuevo</button>
-            </div>
-            {route.points.length === 0 ? (
-              <p className="irm-empty">Esta ruta no tiene paradas. Agregue un cliente para planearla.</p>
-            ) : (
-              <ol className="md:grid md:grid-cols-2 xl:block">
-                {route.points.map((p, idx) => (
-                  <li key={p.id} className="flex gap-3 px-4 py-3 border-b border-rule">
-                    <span className="shrink-0 w-7 h-7 flex items-center justify-center border border-foreground text-sm font-semibold tabular-nums" aria-hidden="true">{idx + 1}</span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold">{p.nombre}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {p.id} · {p.municipio ?? "Municipio no registrado"}{p.material ? ` · ${p.material}` : ""}
-                      </p>
-                      {(p.direccion || p.contacto || p.telefono) && (
-                        <p className="text-xs text-muted-foreground">{[p.direccion, p.contacto, p.telefono].filter(Boolean).join(" · ")}</p>
-                      )}
-                      <div className="flex flex-wrap items-center gap-2 mt-2">
-                        <span className={`irm-tag ${POINT_STATUS[p.status].cls}`}>{POINT_STATUS[p.status].label}</span>
-                        {p.status !== "completado" && (
-                          <button className="irm-btn irm-btn-secondary irm-btn-sm" onClick={() => completePoint(p.id)}>Marcar completada</button>
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </aside>
+            <p className="text-[10px] text-muted-foreground mt-4 text-center">
+              Posición de demostración cada 5 s mientras la ruta está en curso; no se guarda.
+            </p>
+          </section>
         </div>
       </main>
 
@@ -418,7 +432,7 @@ const SimMap = ({ route }: { route: SimRoute }) => {
   }, [points, trail, op_lat, op_lng]);
 
   return (
-    <div className="relative overflow-hidden bg-muted" style={{ height: "clamp(340px, 56vh, 620px)" }}>
+    <div className="relative rounded-xl overflow-hidden border border-border shadow-inner" style={{ height: 500 }}>
       {/* Mapa real por zona (OpenStreetMap embed centrado en el promedio de puntos) */}
       {(() => {
         const centerLat = points.length ? points.reduce((s, p) => s + p.lat, 0) / points.length : op_lat;
@@ -436,60 +450,72 @@ const SimMap = ({ route }: { route: SimRoute }) => {
             title={`Mapa ${route.nombre}`}
             src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik`}
             className="absolute inset-0 w-full h-full pointer-events-none border-0"
-            style={{ filter: "grayscale(1) contrast(0.92)" }}
             loading="lazy"
           />
         );
       })()}
       {/* Velo claro para legibilidad de la capa SVG superior */}
-      <div className="absolute inset-0 bg-white/30 pointer-events-none" />
+      <div className="absolute inset-0 bg-white/40 pointer-events-none" />
       <svg className="relative w-full h-full" viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <filter id="sim-glow">
+            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
 
         {/* Línea de ruta optimizada */}
         {points.length > 1 && (
-          <path d={linePath} fill="none" stroke="#2F5542" strokeWidth="3" strokeDasharray="8 6" />
+          <path d={linePath} fill="none" stroke="#16a34a" strokeWidth="3" strokeDasharray="8 6" opacity="0.7" />
         )}
         {/* Trayectoria del operador */}
         {trail.length > 1 && (
-          <path d={trailPath} fill="none" stroke="#1F4E8C" strokeWidth="3" />
+          <path d={trailPath} fill="none" stroke="#2563eb" strokeWidth="3" strokeLinecap="round" opacity="0.8" />
         )}
 
         {/* Puntos cliente */}
         {points.map((p, idx) => {
           const { x, y } = project(p.lat, p.lng);
-          const color = p.status === "completado" ? "#2F5542" : p.status === "en_atencion" ? "#855400" : "#566166";
+          const color = p.status === "completado" ? "#16a34a" : p.status === "en_atencion" ? "#f59e0b" : "#94a3b8";
           return (
             <g key={p.id}>
               <title>{`${idx + 1}. ${p.nombre} (${p.id})`}</title>
-              <rect x={x - 12} y={y - 12} width="24" height="24" fill={color} stroke="white" strokeWidth="2" />
-              <text x={x} y={y + 5} textAnchor="middle" fontSize="14" fontWeight="700" fill="white">{idx + 1}</text>
-              <text x={x} y={y - 18} textAnchor="middle" fontSize="13" fontWeight="600" fill="#171D1F" stroke="white" strokeWidth="3" paintOrder="stroke">
+              <circle cx={x} cy={y} r="14" fill={color} opacity="0.25" />
+              <circle cx={x} cy={y} r="10" fill={color} stroke="white" strokeWidth="2.5" />
+              <text x={x} y={y + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill="white">{idx + 1}</text>
+              <text x={x} y={y - 18} textAnchor="middle" fontSize="11" fontWeight="600" fill="hsl(var(--foreground))">
                 {p.nombre}
               </text>
             </g>
           );
         })}
 
-        {/* Posición del operador (demostración) */}
-        {(() => {
-          const { x, y } = project(op_lat, op_lng);
-          return (
-            <g>
-              <title>Posición del operador (demostración)</title>
-              <circle cx={x} cy={y} r="11" fill="#1F4E8C" stroke="white" strokeWidth="3" />
-              <circle cx={x} cy={y} r="3.5" fill="white" />
-            </g>
-          );
-        })()}
+        {/* Operador simulado */}
+        <g filter="url(#sim-glow)">
+          {(() => {
+            const { x, y } = project(op_lat, op_lng);
+            return (
+              <>
+                <circle cx={x} cy={y} r="22" fill="#3b82f6" opacity="0.25">
+                  <animate attributeName="r" values="18;30;18" dur="2s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0.4;0;0.4" dur="2s" repeatCount="indefinite" />
+                </circle>
+                <circle cx={x} cy={y} r="10" fill="#3b82f6" stroke="white" strokeWidth="3" />
+              </>
+            );
+          })()}
+        </g>
       </svg>
 
-      <div className="absolute bottom-0 left-0 bg-card border-t border-r border-border px-3 py-2 text-xs">
+      <div className="absolute bottom-3 left-3 bg-card/90 backdrop-blur-sm rounded-lg px-3 py-2 text-[11px] shadow-md border border-border">
         <div className="flex items-center gap-3 flex-wrap">
-          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: "#1F4E8C" }} /> Operador</span>
-          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5" style={{ background: "#566166" }} /> Pendiente</span>
-          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5" style={{ background: "#855400" }} /> En atención</span>
-          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5" style={{ background: "#2F5542" }} /> Completada</span>
-          <span className="text-muted-foreground">Los números indican el orden de parada</span>
+          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Operador</span>
+          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-600" /> Completado</span>
+          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> En atención</span>
+          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-400" /> Pendiente</span>
         </div>
       </div>
     </div>
@@ -546,28 +572,27 @@ const AddClienteModal = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Agregar cliente a la ruta</DialogTitle>
-          <p className="text-xs text-muted-foreground">Modo demostración: la parada no se guarda al salir de la pantalla.</p>
+          <DialogTitle>Agregar cliente reciclador</DialogTitle>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
-            <label className="irm-label">Nombre empresa</label>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Nombre empresa</label>
             <Input value={nombre} onChange={(e) => setNombre(e.target.value)} />
           </div>
           <div>
-            <label className="irm-label">Tipo de material</label>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Tipo de material</label>
             <Input value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="PET, HDPE, Cartón..." />
           </div>
           <div>
-            <label className="irm-label">Contacto</label>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Contacto</label>
             <Input value={contacto} onChange={(e) => setContacto(e.target.value)} />
           </div>
           <div>
-            <label className="irm-label">Teléfono</label>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Teléfono</label>
             <Input value={telefono} onChange={(e) => setTelefono(e.target.value)} />
           </div>
           <div>
-            <label className="irm-label">Municipio</label>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Municipio</label>
             <Select value={municipio} onValueChange={setMunicipio}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -576,25 +601,25 @@ const AddClienteModal = ({
             </Select>
           </div>
           <div className="col-span-2">
-            <label className="irm-label">Dirección</label>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Dirección</label>
             <Input value={direccion} onChange={(e) => setDireccion(e.target.value)} />
           </div>
           <div>
-            <label className="irm-label">Latitud</label>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Latitud</label>
             <Input value={lat} onChange={(e) => setLat(e.target.value)} />
           </div>
           <div>
-            <label className="irm-label">Longitud</label>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Longitud</label>
             <Input value={lng} onChange={(e) => setLng(e.target.value)} />
           </div>
           <div className="col-span-2">
-            <label className="irm-label">Estado</label>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Estado</label>
             <Input value="Querétaro" disabled />
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={handleSave}>Agregar a la ruta</Button>
+          <Button onClick={handleSave}>Guardar (solo en memoria)</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -6,7 +6,7 @@ import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import { useUserRole } from "@/hooks/useUserRole";
 import { supabase } from "@/integrations/supabase/client";
 import Navigation from "@/components/Navigation";
-import PageHeader from "@/components/PageHeader";
+import HeaderLogos from "@/components/HeaderLogos";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,7 @@ const generatePin = () => {
 };
 
 const ExpiryBadge = ({ fecha }: { fecha: string | null }) => {
-  if (!fecha) return <span className="text-muted-foreground text-[13px]">Sin vencimiento</span>;
+  if (!fecha) return <span className="text-muted-foreground text-xs">—</span>;
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -46,9 +46,21 @@ const ExpiryBadge = ({ fecha }: { fecha: string | null }) => {
   const days = differenceInDays(expDate, today);
   const label = format(expDate, "dd MMM yyyy", { locale: es });
 
-  if (days < 0) return <span className="text-destructive font-semibold text-[13px]">Venció {label}</span>;
-  if (days <= 7) return <span className="text-warning font-semibold text-[13px]">Vence {label} · {days === 0 ? "hoy" : `${days} d`}</span>;
-  return <span className="text-[13px] font-normal">Hasta {label}</span>;
+  if (days < 0) {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-destructive/15 text-destructive">
+        ⚠ {label}
+      </span>
+    );
+  }
+  if (days <= 7) {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-yellow-500/15 text-yellow-700 dark:text-yellow-400">
+        ⏳ {label}
+      </span>
+    );
+  }
+  return <span className="text-muted-foreground text-xs">{label}</span>;
 };
 
 const DatePickerField = ({
@@ -65,7 +77,7 @@ const DatePickerField = ({
       <Button
         variant="outline"
         className={cn(
-          "w-full justify-start text-left font-normal text-sm h-[38px] border-input",
+          "w-full justify-start text-left font-normal text-sm h-9",
           !value && "text-muted-foreground"
         )}
       >
@@ -194,11 +206,10 @@ const AdminTokens = () => {
   if (!isAdmin) {
     return (
       <div className="min-h-screen">
-        <Navigation />
-        <main className="irm-page">
-          <PageHeader module="Tokens" title="Accesos públicos" />
-          <div className="irm-alert irm-alert-danger" role="alert">Acceso restringido a Administrador y Dirección.</div>
-        </main>
+        <Navigation showBell />
+        <div className="flex items-center justify-center pt-32">
+          <p className="text-destructive font-semibold">Acceso restringido a administradores.</p>
+        </div>
       </div>
     );
   }
@@ -206,102 +217,154 @@ const AdminTokens = () => {
   const hoy = new Date();
   hoy.setHours(0, 0, 0, 0);
   const vencido = (t: PublicToken) => !!t.fecha_vencimiento && differenceInDays(parseISO(t.fecha_vencimiento), hoy) < 0;
-  const faltaCrear = !newCliente.trim() ? "Indique el destinatario." : !newPin.trim() ? "Indique un PIN." : !newFechaVenc ? "Seleccione la fecha de vencimiento." : null;
 
   return (
     <div className="min-h-screen">
-      <Navigation />
+      <Navigation showBell />
 
-      <main className="irm-page">
-        <PageHeader
-          module="Tokens"
-          title="Accesos públicos"
-          context="Enlaces de solo lectura para destinatarios externos, protegidos con PIN y fecha de vencimiento."
-          actions={
-            <button onClick={() => setShowForm(!showForm)} className={`irm-btn ${showForm ? "irm-btn-secondary" : "irm-btn-primary"}`} aria-expanded={showForm}>
-              {showForm ? "Cancelar" : "Nuevo acceso"}
+      <div className="max-w-5xl mx-auto px-5 py-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h1 className="font-heading text-xl font-bold tracking-tight">🔑 Gestión de Tokens de Acceso Público</h1>
+            <p className="text-xs text-muted-foreground mt-1">Administra los tokens de acceso al dashboard público para clientes externos.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <HeaderLogos />
+            <button
+              onClick={() => setShowForm(!showForm)}
+              className="win-btn-accent text-sm px-4 py-2"
+            >
+              {showForm ? "Cancelar" : "+ Nuevo Token"}
             </button>
-          }
-        />
+          </div>
+        </div>
 
+        {/* Create Form */}
         {showForm && (
-          <section aria-labelledby="tok-nuevo" className="irm-panel mb-4">
-            <div className="irm-panel-head"><h2 id="tok-nuevo" className="irm-panel-title">Nuevo acceso</h2></div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-4">
+          <div className="win-card p-5 mb-6 space-y-4">
+            <h3 className="font-heading font-semibold text-sm">Crear nuevo token</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="irm-label" htmlFor="tok-cliente">Destinatario (obligatorio)</label>
-                <input id="tok-cliente" value={newCliente} onChange={e => setNewCliente(e.target.value)} placeholder="Ej: Empresa ABC" className="irm-input" maxLength={100} />
+                <label className="text-[11px] text-muted-foreground mb-1 block font-medium">Nombre del cliente *</label>
+                <input
+                  value={newCliente}
+                  onChange={e => setNewCliente(e.target.value)}
+                  placeholder="Ej: Empresa ABC"
+                  className="win-input text-sm w-full"
+                  maxLength={100}
+                />
               </div>
               <div>
-                <label className="irm-label" htmlFor="tok-pin">PIN de acceso (obligatorio)</label>
+                <label className="text-[11px] text-muted-foreground mb-1 block font-medium">PIN de acceso *</label>
                 <div className="flex gap-2">
-                  <input id="tok-pin" value={newPin} onChange={e => setNewPin(e.target.value)} className="irm-input font-mono tracking-widest" maxLength={20} />
-                  <button type="button" onClick={() => setNewPin(generatePin())} className="irm-btn irm-btn-secondary shrink-0">Generar</button>
+                  <input
+                    value={newPin}
+                    onChange={e => setNewPin(e.target.value)}
+                    placeholder="Ej: 482910"
+                    className="win-input text-sm w-full font-mono tracking-widest"
+                    maxLength={20}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setNewPin(generatePin())}
+                    className="win-btn-standard text-[11px] px-2 whitespace-nowrap"
+                  >
+                    🔄
+                  </button>
                 </div>
               </div>
               <div>
-                <span className="irm-label">Vencimiento (obligatorio)</span>
+                <label className="text-[11px] text-muted-foreground mb-1 block font-medium">Vencimiento *</label>
                 <DatePickerField value={newFechaVenc} onChange={setNewFechaVenc} />
               </div>
               <div>
-                <label className="irm-label" htmlFor="tok-notas">Notas (opcional)</label>
-                <input id="tok-notas" value={newNotas} onChange={e => setNewNotas(e.target.value)} placeholder="Ej: Contrato anual" className="irm-input" maxLength={255} />
+                <label className="text-[11px] text-muted-foreground mb-1 block font-medium">Notas (opcional)</label>
+                <input
+                  value={newNotas}
+                  onChange={e => setNewNotas(e.target.value)}
+                  placeholder="Ej: Contrato anual"
+                  className="win-input text-sm w-full"
+                  maxLength={255}
+                />
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-t border-border">
-              <button onClick={handleCreate} disabled={saving || !!faltaCrear} className="irm-btn irm-btn-primary">
-                {saving ? "Guardando…" : "Crear acceso"}
-              </button>
-              {faltaCrear && <span className="text-xs text-warning font-medium">{faltaCrear}</span>}
-            </div>
-          </section>
+            <button
+              onClick={handleCreate}
+              disabled={saving || !newCliente.trim() || !newPin.trim() || !newFechaVenc}
+              className="win-btn-accent text-sm px-5 py-2 disabled:opacity-50"
+            >
+              {saving ? "Guardando…" : "Crear Token"}
+            </button>
+          </div>
         )}
 
-        <section aria-labelledby="tok-tabla" className="irm-panel">
-          <div className="irm-panel-head">
-            <h2 id="tok-tabla" className="irm-panel-title">Accesos emitidos</h2>
-            <span className="text-sm text-muted-foreground tabular-nums">{loading ? "Cargando…" : `${tokens.length} accesos`}</span>
-          </div>
+        {/* Tokens Table */}
+        <div className="rounded-lg overflow-hidden border border-white/30 bg-white/10 backdrop-blur-sm shadow-sm">
           {loading ? (
-            <p className="irm-empty" role="status">Cargando accesos…</p>
+            <div className="p-8 text-center text-muted-foreground">Cargando tokens…</div>
           ) : tokens.length === 0 ? (
-            <p className="irm-empty">Aún no hay accesos creados.</p>
+            <div className="p-8 text-center text-muted-foreground">No hay tokens creados aún.</div>
           ) : (
-            <div className="irm-table-wrap">
-              <table className="irm-table irm-table-stack" style={{ minWidth: 1080 }}>
+            <div className="overflow-x-auto">
+              <table className="w-full text-[13px]">
                 <thead>
-                  <tr>
-                    <th>Destinatario</th>
-                    <th>Alcance</th>
-                    <th>Estado</th>
-                    <th>Vigencia</th>
-                    <th>PIN</th>
-                    <th>Token · creación</th>
-                    <th>Acciones</th>
+                  <tr className="bg-nav text-nav-foreground">
+                    <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider">Token</th>
+                    <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider">Cliente</th>
+                    <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider">PIN</th>
+                    <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider">Estado</th>
+                    <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider">Vencimiento</th>
+                    <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider">Fecha creación</th>
+                    <th className="px-4 py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {tokens.map(t => (
-                    <tr key={t.id}>
-                      <td data-label="Destinatario">
-                        <span className="font-medium">{t.cliente}</span>
-                        {t.notas && <span className="block text-xs text-muted-foreground">{t.notas}</span>}
+                  {tokens.map((t, i) => (
+                    <tr
+                      key={t.id}
+                      className={`transition-colors duration-100 hover:bg-white/30 ${i % 2 === 0 ? "bg-white/10" : "bg-white/5"}`}
+                    >
+                      <td className="px-4 py-2.5">
+                        <code className="bg-secondary px-1.5 py-0.5 rounded text-[11px] font-mono">{t.token.slice(0, 12)}…</code>
                       </td>
-                      <td data-label="Alcance" className="text-[13px]">
-                        Solo lectura
-                        <span className="block text-xs text-muted-foreground">Dashboard público o solo indicadores, según el enlace</span>
+                      <td className="px-4 py-2.5 font-medium">{t.cliente}</td>
+                      <td className="px-4 py-2.5">
+                        {editingPin === t.id ? (
+                          <div className="flex items-center gap-1">
+                            <input
+                              value={editPinValue}
+                              onChange={e => setEditPinValue(e.target.value)}
+                              className="win-input text-[11px] font-mono tracking-widest w-20 py-0.5 px-1.5"
+                              maxLength={20}
+                              autoFocus
+                              onKeyDown={e => e.key === "Enter" && savePin(t)}
+                            />
+                            <button onClick={() => savePin(t)} className="text-primary text-[11px] font-medium">✓</button>
+                            <button onClick={() => setEditingPin(null)} className="text-muted-foreground text-[11px]">✕</button>
+                          </div>
+                        ) : (
+                          <span
+                            className="font-mono text-[11px] bg-secondary px-1.5 py-0.5 rounded cursor-pointer hover:bg-accent transition-colors"
+                            onClick={() => { setEditingPin(t.id); setEditPinValue(t.pin); }}
+                            title="Clic para editar"
+                          >
+                            {t.pin || "—"}
+                          </span>
+                        )}
                       </td>
-                      <td data-label="Estado">
-                        {!t.activo
-                          ? <span className="irm-tag irm-tag-neutral">Inactivo</span>
-                          : vencido(t)
-                            ? <span className="irm-tag irm-tag-danger">Vencido</span>
-                            : <span className="irm-tag irm-tag-ok">Activo</span>}
+                      <td className="px-4 py-2.5">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          t.activo && !vencido(t)
+                            ? "bg-primary/15 text-primary"
+                            : "bg-destructive/15 text-destructive"
+                        }`}>
+                          {!t.activo ? "● Inactivo" : vencido(t) ? "● Vencido" : "● Activo"}
+                        </span>
                       </td>
-                      <td data-label="Vigencia">
+                      <td className="px-4 py-2.5">
                         <Popover>
                           <PopoverTrigger asChild>
-                            <button className="irm-btn irm-btn-ghost irm-btn-sm !px-1.5" title="Cambiar fecha de vencimiento">
+                            <button className="hover:bg-accent/50 rounded px-1 py-0.5 transition-colors" title="Clic para cambiar">
                               <ExpiryBadge fecha={t.fecha_vencimiento} />
                             </button>
                           </PopoverTrigger>
@@ -316,47 +379,34 @@ const AdminTokens = () => {
                           </PopoverContent>
                         </Popover>
                       </td>
-                      <td data-label="PIN">
-                        {editingPin === t.id ? (
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              aria-label={`PIN de ${t.cliente}`}
-                              value={editPinValue}
-                              onChange={e => setEditPinValue(e.target.value)}
-                              className="irm-input !min-h-[32px] font-mono tracking-widest !w-24"
-                              maxLength={20}
-                              autoFocus
-                              onKeyDown={e => e.key === "Enter" && savePin(t)}
-                            />
-                            <button onClick={() => savePin(t)} className="irm-btn irm-btn-primary irm-btn-sm">Guardar</button>
-                            <button onClick={() => setEditingPin(null)} className="irm-btn irm-btn-ghost irm-btn-sm">Cancelar</button>
-                          </div>
-                        ) : (
+                      <td className="px-4 py-2.5 text-muted-foreground text-xs">
+                        {new Date(t.fecha_creacion).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" })}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center justify-center gap-1.5">
                           <button
-                            className="irm-btn irm-btn-ghost irm-btn-sm font-mono !px-1.5"
-                            onClick={() => { setEditingPin(t.id); setEditPinValue(t.pin); }}
-                            title="Editar PIN"
+                            onClick={() => toggleActive(t)}
+                            className={`text-[11px] px-2.5 py-1 rounded-md font-medium transition-colors ${
+                              t.activo
+                                ? "bg-destructive/10 text-destructive hover:bg-destructive/20"
+                                : "bg-primary/10 text-primary hover:bg-primary/20"
+                            }`}
                           >
-                            {t.pin || "Sin PIN"}
-                          </button>
-                        )}
-                      </td>
-                      <td data-label="Token · creación">
-                        <code className="text-xs">{t.token.slice(0, 12)}…</code>
-                        <span className="block text-xs text-muted-foreground">
-                          {new Date(t.fecha_creacion).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" })}
-                        </span>
-                      </td>
-                      <td data-label="">
-                        <div className="flex flex-wrap gap-1.5">
-                          <button onClick={() => copyUrl(t.token)} className="irm-btn irm-btn-secondary irm-btn-sm" title="Copiar enlace al dashboard público completo">
-                            Copiar enlace completo
-                          </button>
-                          <button onClick={() => copyKpisUrl(t.token)} className="irm-btn irm-btn-secondary irm-btn-sm" title="Copiar enlace a solo indicadores clave">
-                            Copiar enlace de indicadores
-                          </button>
-                          <button onClick={() => toggleActive(t)} className={`irm-btn irm-btn-sm ${t.activo ? "irm-btn-danger" : "irm-btn-primary"}`}>
                             {t.activo ? "Desactivar" : "Activar"}
+                          </button>
+                          <button
+                            onClick={() => copyUrl(t.token)}
+                            className="win-btn-standard text-[11px] px-2.5 py-1"
+                            title="Dashboard completo"
+                          >
+                            📋 Full
+                          </button>
+                          <button
+                            onClick={() => copyKpisUrl(t.token)}
+                            className="text-[11px] px-2.5 py-1 rounded-md font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                            title="Solo Indicadores Clave (visualización dinámica)"
+                          >
+                            📊 KPIs
                           </button>
                         </div>
                       </td>
@@ -366,8 +416,8 @@ const AdminTokens = () => {
               </table>
             </div>
           )}
-        </section>
-      </main>
+        </div>
+      </div>
     </div>
   );
 };

@@ -12,165 +12,79 @@
     width: 0;
     height: 0;
   }
-  .num {
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-    white-space: nowrap;
-  }
 }
 
 @layer base {
   :root {
-    --font-body: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
-    --font-heading: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
-    --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+    --font-body: 'Segoe UI Variable', 'Inter', system-ui, -apple-system, sans-serif;
+    --font-heading: 'Plus Jakarta Sans', 'Segoe UI Variable', sans-serif;
 
-    /* Sala de control: fondo casi negro, superficies grafito, verde luminoso */
-    --background: 200 18% 6%;
-    --foreground: 60 10% 95%;
-
-    --card: 198 16% 10%;
-    --card-foreground: 60 10% 95%;
-
-    --popover: 198 16% 12%;
-    --popover-foreground: 60 10% 95%;
-
-    --primary: 150 52% 52%;
-    --primary-foreground: 200 18% 6%;
-
-    --secondary: 198 14% 16%;
-    --secondary-foreground: 60 10% 95%;
-
-    --muted: 198 14% 16%;
-    --muted-foreground: 200 8% 68%;
-
-    --accent: 198 14% 15%;
-    --accent-foreground: 60 10% 95%;
-
-    --destructive: 4 72% 62%;
-    --destructive-foreground: 200 18% 6%;
-
-    --warning: 40 92% 60%;
-    --warning-surface: 40 55% 13%;
-    --info: 207 85% 68%;
-    --info-surface: 207 45% 14%;
-    --success-surface: 150 32% 12%;
-    --destructive-surface: 4 45% 14%;
-
-    --border: 198 12% 22%;
-    --rule: 198 12% 17%;
-    --input: 198 10% 38%;
-    --ring: 150 52% 52%;
-
-    --radius: 3px;
-
-    --nav: 200 22% 4%;
-    --nav-foreground: 0 0% 100%;
-    --filter-bar: 198 16% 10%;
-    --filter-bar-foreground: 60 10% 95%;
-    --btn-dark: 198 14% 18%;
-    --btn-dark-foreground: 0 0% 100%;
-
-    /* Color de identidad de cada indicador (icono, borde y serie mensual) */
-    --kpi-trees: 150 52% 52%;
-    --kpi-co2: 174 60% 50%;
-    --kpi-energy: 40 92% 58%;
-    --kpi-water: 205 88% 64%;
-    --kpi-value: 46 82% 62%;
-    --hero-accent: 150 52% 52%;
-    --kpi-cost: 46 82% 62%;
-    --kpi-materials: 150 52% 52%;
-
-    --shadow-card: none;
-    --shadow-card-hover: none;
-    --shadow-flyout: 0 2px 10px rgba(0, 0, 0, 0.5);
-    --shadow-dialog: 0 8px 28px rgba(0, 0, 0, 0.6);
-
-    --sidebar-background: 198 16% 10%;
-    --sidebar-foreground: 60 10% 95%;
-    --sidebar-primary: 150 52% 52%;
-    --sidebar-primary-foreground: 200 18% 6%;
-    --sidebar-accent: 198 14% 15%;
-    --sidebar-accent-foreground: 60 10% 95%;
-    --sidebar-border: 198 12% 22%;
-    --sidebar-ring: 150 52% 52%;
-  }
-}
-
-/* Placa clara: logotipos, reportes y documentos que se imprimen conservan fondo blanco */
-@layer base {
-  .irm-light {
-    /* Estación de trabajo industrial: mineral, grafito, verde bosque */
-    --background: 60 12% 95%;          /* #F4F4F1 */
-    --foreground: 195 15% 11%;         /* #171D1F */
+    /* Windows 11 Mica-tinted greens */
+    --background: 120 10% 96%;
+    --foreground: 120 20% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 195 15% 11%;
+    --card-foreground: 120 20% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 195 15% 11%;
+    --popover-foreground: 120 20% 10%;
 
-    --primary: 150 29% 26%;            /* #2F5542 */
+    --primary: 122 39% 49%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 60 7% 91%;
-    --secondary-foreground: 195 15% 11%;
+    --secondary: 120 12% 93%;
+    --secondary-foreground: 120 20% 10%;
 
-    --muted: 60 7% 91%;
-    --muted-foreground: 199 9% 37%;    /* #566166 */
+    --muted: 120 8% 90%;
+    --muted-foreground: 120 8% 46%;
 
-    --accent: 60 9% 93%;
-    --accent-foreground: 195 15% 11%;
+    --accent: 120 14% 94%;
+    --accent-foreground: 120 20% 10%;
 
-    --destructive: 4 64% 40%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --warning: 36 100% 26%;
-    --warning-surface: 42 80% 93%;
-    --info: 211 62% 34%;
-    --info-surface: 211 50% 94%;
-    --success-surface: 150 22% 92%;
-    --destructive-surface: 4 60% 95%;
+    --border: 120 10% 88%;
+    --input: 120 10% 88%;
+    --ring: 122 39% 49%;
 
-    --border: 60 5% 82%;
-    --rule: 60 5% 88%;
-    --input: 200 6% 62%;
-    --ring: 150 29% 26%;
+    --radius: 0.5rem;
 
-    --radius: 3px;
+    /* Windows 11 specific */
+    --win-surface: 0 0% 100%;
+    --win-surface-stroke: 0 0% 0% / 0.06;
+    --win-card-stroke: 0 0% 0% / 0.04;
+    --win-subtle-fill: 0 0% 0% / 0.04;
+    --win-subtle-fill-hover: 0 0% 0% / 0.06;
+    --win-smoke: 0 0% 0% / 0.3;
 
-    --nav: 198 16% 13%;                /* #1B2225 */
+    --nav: 120 30% 23%;
     --nav-foreground: 0 0% 100%;
-    --filter-bar: 0 0% 100%;
-    --filter-bar-foreground: 195 15% 11%;
-    --btn-dark: 198 16% 13%;
+    --filter-bar: 120 22% 30%;
+    --filter-bar-foreground: 0 0% 100%;
+    --btn-dark: 120 43% 30%;
     --btn-dark-foreground: 0 0% 100%;
 
-    /* Color de identidad de cada indicador (icono, borde y serie mensual) */
-    --kpi-trees: 150 42% 30%;
-    --kpi-co2: 174 52% 27%;
-    --kpi-energy: 34 88% 40%;
-    --kpi-water: 207 68% 40%;
-    --kpi-value: 43 62% 38%;
-    /* Acento sobre la franja oscura */
-    --hero-accent: 150 46% 58%;
-    --kpi-cost: 195 15% 11%;
-    --kpi-materials: 150 29% 26%;
+    --kpi-trees: 120 55% 33%;
+    --kpi-co2: 0 65% 51%;
+    --kpi-energy: 43 93% 55%;
+    --kpi-water: 213 73% 37%;
+    --kpi-cost: 282 69% 35%;
+    --kpi-materials: 174 100% 21%;
 
-    --shadow-card: none;
-    --shadow-card-hover: none;
-    --shadow-flyout: 0 2px 10px rgba(23, 29, 31, 0.14);
-    --shadow-dialog: 0 8px 28px rgba(23, 29, 31, 0.22);
+    --shadow-card: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-card-hover: 0 4px 16px rgba(0,0,0,0.10), 0 1px 3px rgba(0,0,0,0.06);
+    --shadow-flyout: 0 8px 32px rgba(0,0,0,0.14), 0 2px 8px rgba(0,0,0,0.06);
+    --shadow-dialog: 0 32px 64px rgba(0,0,0,0.18), 0 2px 21px rgba(0,0,0,0.08);
 
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 195 15% 11%;
-    --sidebar-primary: 150 29% 26%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 60 9% 93%;
-    --sidebar-accent-foreground: 195 15% 11%;
-    --sidebar-border: 60 5% 82%;
-    --sidebar-ring: 150 29% 26%;
-    color: hsl(var(--foreground));
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
   }
 }
 
@@ -180,47 +94,376 @@
   }
   html {
     background-color: hsl(var(--background));
+    background-image:
+      linear-gradient(180deg, hsl(var(--background) / 0.78), hsl(var(--background) / 0.85)),
+      url('/imr-fondo.png');
+    background-size: cover, cover;
+    background-position: center, center;
+    background-repeat: no-repeat, no-repeat;
+    background-attachment: fixed, fixed;
     min-height: 100%;
   }
   body {
     @apply text-foreground;
-    background-color: hsl(var(--background));
+    background-color: transparent;
     font-family: var(--font-body);
-    font-size: 16px;
-    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
-    letter-spacing: 0;
-  }
-  table {
-    font-variant-numeric: tabular-nums;
-  }
-  code, .font-mono {
-    font-family: var(--font-mono);
-  }
-  :focus-visible {
-    outline: 2px solid hsl(var(--ring));
-    outline-offset: 2px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
+    letter-spacing: -0.01em;
   }
 }
 
 @layer components {
+  /* === Windows 11 Mica Material === */
+  .win-mica {
+    background: hsl(120 10% 96% / 0.85);
+    backdrop-filter: blur(60px) saturate(150%);
+    -webkit-backdrop-filter: blur(60px) saturate(150%);
+  }
+
+  /* === Windows 11 Acrylic Material === */
+  .win-acrylic {
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(20px) saturate(125%);
+    -webkit-backdrop-filter: blur(20px) saturate(125%);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  }
+  .win-acrylic-strong {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(30px) saturate(150%);
+    -webkit-backdrop-filter: blur(30px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow: var(--shadow-flyout);
+  }
+
+  /* === Windows 11 Card (WinUI 3 LayeredCard) === */
+  .win-card {
+    @apply bg-card rounded-lg;
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: var(--shadow-card);
+    transition: transform 200ms cubic-bezier(0.1, 0.9, 0.2, 1), box-shadow 200ms ease;
+  }
+  .win-card-interactive:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  /* === Windows 11 Input (TextBox) === */
+  .win-input {
+    @apply bg-card px-3 py-2 text-sm w-full;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-bottom: 2px solid rgba(0, 0, 0, 0.3);
+    border-radius: 6px;
+    transition: all 150ms ease;
+    outline: none;
+  }
+  .win-input::placeholder {
+    color: hsl(var(--muted-foreground));
+  }
+  .win-input:hover {
+    background: hsl(var(--accent));
+  }
+  .win-input:focus {
+    border-bottom-color: hsl(var(--primary));
+    box-shadow: 0 0 0 0px transparent;
+    background: hsl(var(--card));
+  }
+
+  /* === Windows 11 Buttons === */
+  .win-btn {
+    @apply inline-flex items-center justify-center gap-2 text-sm font-medium;
+    padding: 5px 12px;
+    min-height: 32px;
+    border-radius: 6px;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    transition: all 150ms ease;
+    cursor: pointer;
+    user-select: none;
+  }
+  .win-btn:active {
+    transform: scale(0.97);
+    opacity: 0.8;
+  }
+
+  .win-btn-standard {
+    @apply win-btn bg-card text-foreground;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+  }
+  .win-btn-standard:hover {
+    background: hsl(var(--accent));
+  }
+
+  .win-btn-accent {
+    @apply win-btn text-primary-foreground;
+    background: hsl(var(--primary));
+    border: 1px solid transparent;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+  }
+  .win-btn-accent:hover {
+    filter: brightness(1.08);
+    transform: translateY(-0.5px);
+  }
+
+  .win-btn-subtle {
+    @apply win-btn text-foreground;
+    background: transparent;
+    border: none;
+  }
+  .win-btn-subtle:hover {
+    background: rgba(0, 0, 0, 0.04);
+  }
+
+  /* === Windows 11 Navigation (TabView / Pivot) === */
+  .win-nav-item {
+    @apply relative px-4 py-2 text-sm;
+    color: hsl(var(--muted-foreground));
+    transition: all 150ms ease;
+    cursor: pointer;
+    border-radius: 6px 6px 0 0;
+  }
+  .win-nav-item:hover {
+    color: hsl(var(--foreground));
+    background: rgba(0, 0, 0, 0.03);
+  }
+  .win-nav-item-active {
+    color: hsl(var(--foreground));
+    font-weight: 600;
+  }
+  .win-nav-item-active::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 24px;
+    height: 3px;
+    background: hsl(var(--primary));
+    border-radius: 3px 3px 0 0;
+  }
+
+  /* === Windows 11 Toggle Switch === */
+  .win-toggle {
+    width: 40px;
+    height: 20px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 0, 0, 0.45);
+    background: transparent;
+    transition: all 150ms ease;
+    position: relative;
+    cursor: pointer;
+  }
+  .win-toggle-on {
+    background: hsl(var(--primary));
+    border-color: hsl(var(--primary));
+  }
+  .win-toggle-thumb {
+    position: absolute;
+    top: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: hsl(var(--foreground));
+    transition: all 200ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  }
+  .win-toggle-on .win-toggle-thumb {
+    transform: translateX(20px);
+    background: hsl(var(--primary-foreground));
+  }
+
+  /* === Windows 11 Progress Bar === */
+  .win-progress {
+    height: 4px;
+    background: rgba(0, 0, 0, 0.06);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .win-progress-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 500ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  }
+
+  /* === Windows 11 InfoBadge === */
+  .win-badge {
+    @apply inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full;
+  }
+  .win-badge-success {
+    background: hsl(var(--primary) / 0.12);
+    color: hsl(var(--kpi-trees));
+  }
+  .win-badge-warning {
+    background: hsl(var(--kpi-energy) / 0.15);
+    color: hsl(var(--kpi-energy));
+  }
+  .win-badge-critical {
+    background: hsl(var(--destructive) / 0.12);
+    color: hsl(var(--destructive));
+  }
+  .win-badge-info {
+    background: hsl(var(--kpi-water) / 0.12);
+    color: hsl(var(--kpi-water));
+  }
+
+  /* === KPI Chip (Windows 11 style) === */
+  .kpi-chip {
+    @apply inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium;
+    background: hsl(120 14% 94%);
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    border-radius: 6px;
+    color: hsl(var(--foreground));
+  }
+
+  /* === Windows 11 Title Bar === */
+  .win-titlebar {
+    height: 48px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 12px;
+    -webkit-app-region: drag;
+  }
+
+  /* === Windows 11 Tooltip === */
+  .win-tooltip {
+    background: hsl(var(--card));
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-flyout);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: hsl(var(--foreground));
+  }
+
+  /* === Windows 11 Dialog Overlay === */
+  .win-overlay {
+    background: rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  /* === Windows 11 Select / ComboBox === */
+  .win-select {
+    @apply text-sm;
+    padding: 5px 28px 5px 12px;
+    min-height: 32px;
+    border-radius: 6px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-bottom: 2px solid rgba(0, 0, 0, 0.14);
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+    transition: all 150ms ease;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23666' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    cursor: pointer;
+  }
+  .win-select:hover {
+    background-color: hsl(var(--accent));
+  }
+  .win-select:focus {
+    outline: none;
+    border-bottom-color: hsl(var(--primary));
+  }
+
+  /* === Animations === */
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes scaleIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .animate-fade-slide-up {
+    animation: fadeSlideUp 300ms cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+  }
+  .animate-fade-in {
+    animation: fadeIn 200ms ease forwards;
+  }
+  .animate-scale-in {
+    animation: scaleIn 250ms cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+  }
+  @keyframes barGrow {
+    from { width: 0; }
+  }
+  .animate-bar-grow {
+    animation: barGrow 600ms cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+  }
+  @keyframes spin-slow {
+    to { transform: rotate(360deg); }
+  }
+  .animate-spin-slow {
+    animation: spin-slow 800ms linear infinite;
+  }
+
+  /* Sync scan animation */
+  @keyframes syncScan {
+    0% { left: -30%; }
+    100% { left: 100%; }
+  }
+  .sync-scan-bar {
+    position: absolute;
+    top: 0;
+    left: -30%;
+    width: 30%;
+    height: 100%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.6), hsl(var(--primary)), hsl(var(--primary) / 0.6), transparent);
+    animation: syncScan 3s ease-in-out infinite;
+  }
+  @keyframes syncPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+  .sync-pulse {
+    animation: syncPulse 2s ease-in-out infinite;
+  }
+
+  /* Scrollbar - Windows 11 thin style */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.15);
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 0, 0, 0.25);
+  }
+}
+
+@layer base {
+ :root {
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --warning: 36 100% 30%; --warning-surface: 42 80% 93%;
+  --info: 211 62% 34%; --info-surface: 211 50% 94%;
+  --success-surface: 120 35% 95%; --destructive-surface: 4 60% 95%;
+  --rule: var(--border); --hero-accent: var(--primary); --kpi-value: var(--kpi-cost);
+ }
+ .irm-light { color: hsl(var(--foreground)); }
+ body { overflow-x: hidden; }
+ :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+}
+@layer components {
   /* ============ Estructura de página ============ */
   .irm-page {
     @apply mx-auto w-full px-4 sm:px-6 pb-12;
-    max-width: 1440px;
+    max-width: 1280px;
   }
   .irm-page-title {
     font-size: clamp(24px, 2.4vw, 30px);
@@ -236,6 +479,8 @@
   .irm-panel {
     background: hsl(var(--card));
     border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
   }
   .irm-panel-head {
     @apply flex items-center justify-between gap-3 px-4 py-3 flex-wrap;
@@ -250,155 +495,12 @@
     color: hsl(var(--muted-foreground));
   }
 
-  /* ============ Banda de mediciones ============ */
-  /* Franja principal del tablero: cifra protagonista sobre grafito */
-  .irm-hero {
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
-    border-left: 4px solid hsl(var(--primary));
-    border-radius: 3px;
-  }
-  .irm-hero-label {
-    @apply text-xs font-semibold uppercase;
-    letter-spacing: 0.08em;
-    color: hsl(var(--hero-accent));
-  }
-  .irm-hero-value {
-    @apply font-semibold;
-    font-size: clamp(44px, 6vw, 68px);
-    line-height: 1;
-    color: hsl(var(--primary));
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-  }
-  .irm-hero-stat {
-    border-top: 1px solid hsl(var(--border));
-    padding-top: 10px;
-  }
-
-  /* Indicador clave */
-  .irm-kpi {
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
-    border-top: 4px solid hsl(var(--k));
-    border-radius: 3px;
-    padding: 18px 20px 14px;
-  }
-  .irm-kpi-icon {
-    @apply grid place-items-center shrink-0;
-    width: 40px;
-    height: 40px;
-    border-radius: 3px;
-    color: hsl(var(--card));
-    background: hsl(var(--k));
-  }
-  .irm-kpi-value {
-    @apply font-semibold;
-    font-size: 32px;
-    line-height: 1.05;
-    letter-spacing: 0;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Executive dashboard: measured series and compact instrument hierarchy. */
-  .irm-dashboard .irm-kpi {
-    min-width: 0;
-    border-top-width: 2px;
-    padding: 16px;
-    transition: border-color 160ms ease;
-  }
-  .irm-dashboard .irm-kpi:hover { border-color: hsl(var(--k)); }
-  .irm-dashboard .irm-kpi-icon {
-    width: 24px;
-    height: 24px;
-    color: hsl(var(--k));
-    background: transparent;
-  }
-  .irm-dashboard .irm-kpi-value {
-    color: hsl(var(--foreground));
-    font-size: 28px;
-    overflow-wrap: anywhere;
-  }
-  .irm-dashboard .irm-hero-value {
-    font-size: 52px;
-    letter-spacing: 0;
-    overflow-wrap: anywhere;
-  }
-  .irm-dashboard .irm-panel-title { font-size: 16px; }
-  .irm-dashboard .irm-panel-head { padding: 14px 20px; }
-  .irm-dashboard-kpis {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-  .irm-dashboard-overview {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    margin-bottom: 16px;
-  }
-  .irm-dashboard-balance {
-    border-left: 3px solid hsl(var(--primary));
-    padding: 22px;
-    min-width: 0;
-    background: hsl(var(--card));
-  }
-  .irm-trend { min-width: 0; padding: 12px 16px 16px; }
-  .irm-trend svg { width: 100%; height: auto; display: block; overflow: visible; }
-  .irm-sparkline { height: 40px; }
-  .irm-sparkline svg { width: 100%; height: 40px; display: block; }
-  .irm-trend-readout {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    min-height: 30px;
-    font-size: 13px;
-    margin-bottom: 6px;
-    color: hsl(var(--muted-foreground));
-  }
-  .irm-series-key { display: inline-flex; align-items: center; gap: 8px; }
-  .irm-series-key::before { content: ''; width: 16px; height: 3px; background: hsl(var(--series)); }
-  .irm-chart-grid { stroke: hsl(var(--rule)); stroke-width: 1; }
-  .irm-chart-vertical { stroke-dasharray: 3 5; }
-  .irm-chart-label { fill: hsl(var(--muted-foreground)); font-size: 13px; font-family: var(--font-body); }
-  .irm-trend-fill { fill: hsl(var(--series) / 0.08); }
-  .irm-trend-line { fill: none; stroke: hsl(var(--series)); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-  .irm-trend-point { fill: hsl(var(--series)); stroke: hsl(var(--card)); stroke-width: 2; }
-  .irm-chart-cursor { stroke: hsl(var(--muted-foreground)); stroke-dasharray: 3 3; }
-  .irm-chart-hit { fill: transparent; cursor: crosshair; }
-  .irm-chart-hit:focus-visible { outline: none; stroke: hsl(var(--ring)); stroke-width: 1.5; }
-  @media (min-width: 1024px) {
-    .irm-dashboard-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .irm-dashboard-overview { grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.65fr); }
-  }
-  @media (min-width: 1100px) {
-    .irm-dashboard-kpis:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  }
-  @media (max-width: 1099px) {
-    .irm-dashboard-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-  }
-  @media (max-width: 639px) {
-    .irm-dashboard-kpis { gap: 10px; }
-    .irm-dashboard .irm-kpi { padding: 12px; }
-    .irm-dashboard .irm-kpi-value { font-size: 26px; }
-    .irm-dashboard .irm-kpi h3 { font-size: 13px; }
-    .irm-dashboard .irm-hero-value { font-size: 42px; }
-    .irm-dashboard-balance { padding: 18px; }
-    .irm-trend { padding-left: 8px; padding-right: 8px; }
-    .irm-trend .irm-chart-label { font-size: 24px; }
-  }
-  @media (max-width: 479px) {
-    .irm-dashboard-kpis { grid-template-columns: minmax(0, 1fr); }
-    .irm-dashboard .irm-kpi-value { font-size: 32px; }
-    .irm-dashboard .irm-kpi { padding: 16px; }
-  }
-
   .irm-band {
     @apply grid;
     background: hsl(var(--card));
     border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
   }
   .irm-measure {
     @apply px-5 py-4 min-w-0;
@@ -468,7 +570,7 @@
   .irm-tag {
     @apply inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-semibold whitespace-nowrap;
     border: 1px solid currentColor;
-    border-radius: 2px;
+    border-radius: 6px;
     line-height: 1.5;
   }
   .irm-tag::before {
@@ -501,32 +603,32 @@
     color: hsl(var(--muted-foreground));
     letter-spacing: 0.02em;
   }
-  .irm-input, .win-input, .irm-select, .win-select {
+  .irm-input, .irm-select {
     @apply bg-card px-3 text-sm w-full;
     min-height: 38px;
     border: 1px solid hsl(var(--input));
-    border-radius: 2px;
+    border-radius: 6px;
     color: hsl(var(--foreground));
     outline: none;
     transition: border-color 120ms ease;
   }
-  .irm-input::placeholder, .win-input::placeholder {
+  .irm-input::placeholder::placeholder {
     color: hsl(var(--muted-foreground) / 0.75);
   }
-  .irm-input:hover, .win-input:hover, .irm-select:hover, .win-select:hover {
+  .irm-input:hover, .irm-select:hover {
     border-color: hsl(var(--foreground) / 0.6);
   }
-  .irm-input:focus-visible, .win-input:focus-visible, .irm-select:focus-visible, .win-select:focus-visible {
+  .irm-input:focus-visible, .irm-select:focus-visible {
     border-color: hsl(var(--primary));
     outline: 2px solid hsl(var(--primary));
     outline-offset: 0;
   }
-  .irm-input:disabled, .win-input:disabled, .irm-select:disabled, .win-select:disabled {
+  .irm-input:disabled, .irm-select:disabled {
     background: hsl(var(--muted));
     color: hsl(var(--muted-foreground));
     cursor: not-allowed;
   }
-  .irm-select, .win-select {
+  .irm-select {
     width: auto;
     padding-right: 28px;
     appearance: none;
@@ -537,42 +639,42 @@
   }
 
   /* ============ Botones ============ */
-  .irm-btn, .win-btn, .win-btn-standard, .win-btn-accent, .win-btn-subtle {
+  .irm-btn {
     @apply inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap;
     min-height: 38px;
     padding: 6px 14px;
-    border-radius: 2px;
+    border-radius: 6px;
     border: 1px solid transparent;
     cursor: pointer;
     user-select: none;
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
-  .irm-btn:disabled, .win-btn-standard:disabled, .win-btn-accent:disabled, .win-btn-subtle:disabled {
+  .irm-btn:disabled {
     opacity: 0.55;
     cursor: not-allowed;
   }
-  .irm-btn-primary, .win-btn-accent {
+  .irm-btn-primary {
     background: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
     border-color: hsl(var(--primary));
   }
-  .irm-btn-primary:hover:not(:disabled), .win-btn-accent:hover:not(:disabled) {
+  .irm-btn-primary:hover:not(:disabled):not(:disabled) {
     background: hsl(var(--primary) / 0.85);
   }
-  .irm-btn-secondary, .win-btn-standard {
+  .irm-btn-secondary {
     background: hsl(var(--card));
     color: hsl(var(--foreground));
     border-color: hsl(var(--input));
   }
-  .irm-btn-secondary:hover:not(:disabled), .win-btn-standard:hover:not(:disabled) {
+  .irm-btn-secondary:hover:not(:disabled):not(:disabled) {
     background: hsl(var(--accent));
     border-color: hsl(var(--foreground) / 0.6);
   }
-  .irm-btn-ghost, .win-btn-subtle {
+  .irm-btn-ghost {
     background: transparent;
     color: hsl(var(--foreground));
   }
-  .irm-btn-ghost:hover:not(:disabled), .win-btn-subtle:hover:not(:disabled) {
+  .irm-btn-ghost:hover:not(:disabled):not(:disabled) {
     background: hsl(var(--accent));
   }
   .irm-btn-danger {
@@ -593,7 +695,7 @@
   .irm-seg {
     @apply inline-flex flex-wrap;
     border: 1px solid hsl(var(--input));
-    border-radius: 2px;
+    border-radius: 6px;
     background: hsl(var(--card));
   }
   .irm-seg > button {
@@ -650,88 +752,8 @@
   .irm-dl dt { color: hsl(var(--muted-foreground)); }
   .irm-dl dd { @apply font-semibold text-right; font-variant-numeric: tabular-nums; }
 
-  /* ============ Compatibilidad: clases anteriores con el nuevo sistema ============ */
-  .win-mica, .win-acrylic, .win-acrylic-strong {
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
-  }
-  .win-card {
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
-  }
-  .win-badge {
-    @apply inline-flex items-center px-2 py-0.5 text-xs font-semibold;
-    border: 1px solid currentColor;
-    border-radius: 2px;
-  }
-  .win-badge-success { color: hsl(var(--primary)); background: hsl(var(--success-surface)); }
-  .win-badge-warning { color: hsl(var(--warning)); background: hsl(var(--warning-surface)); }
-  .win-badge-critical { color: hsl(var(--destructive)); background: hsl(var(--destructive-surface)); }
-  .win-badge-info { color: hsl(var(--info)); background: hsl(var(--info-surface)); }
-  .kpi-chip {
-    @apply inline-flex items-center gap-1 px-2 py-1 text-xs font-medium;
-    background: hsl(var(--accent));
-    border: 1px solid hsl(var(--border));
-    border-radius: 2px;
-    color: hsl(var(--foreground));
-  }
-  .win-tooltip {
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
-    box-shadow: var(--shadow-flyout);
-    border-radius: 2px;
-    padding: 6px 10px;
-    font-size: 12px;
-    color: hsl(var(--foreground));
-  }
-  .win-overlay {
-    background: rgba(0, 0, 0, 0.7);
-  }
-  .win-toggle {
-    width: 40px;
-    height: 20px;
-    border-radius: 2px;
-    border: 1px solid hsl(var(--input));
-    background: hsl(var(--card));
-    position: relative;
-    cursor: pointer;
-  }
-  .win-toggle-on { background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
-  .win-toggle-thumb {
-    position: absolute;
-    top: 3px;
-    width: 12px;
-    height: 12px;
-    background: hsl(var(--foreground));
-    transition: transform 120ms ease;
-  }
-  .win-toggle-on .win-toggle-thumb { transform: translateX(20px); background: hsl(var(--primary-foreground)); }
-  .win-progress { height: 6px; background: hsl(var(--muted)); overflow: hidden; }
-  .win-progress-fill { height: 100%; }
 
-  /* ============ Animaciones mínimas ============ */
-  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes fadeSlideUp { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes scaleIn { from { opacity: 0; } to { opacity: 1; } }
-  .animate-fade-slide-up, .animate-fade-in, .animate-scale-in {
-    animation: fadeIn 140ms ease both;
-  }
-  .animate-bar-grow { animation: none; }
-  @keyframes spin-slow { to { transform: rotate(360deg); } }
-  .animate-spin-slow { animation: spin-slow 800ms linear infinite; }
-
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: hsl(var(--input)); }
-
-  @media print {
-    .no-print { display: none !important; }
-    table { page-break-inside: auto; }
-    tr { page-break-inside: avoid; }
-    thead { display: table-header-group; }
-  }
 }
-
 /* Tablas que en móvil se leen fila por fila, con la etiqueta de cada dato */
 @media (max-width: 767px) {
   .irm-table-stack { min-width: 0 !important; }
@@ -750,3 +772,21 @@
   .irm-table-stack tbody td:first-child { text-align: left; font-size: 15px; }
   .irm-table-stack tbody tr:hover td { background: transparent; }
 }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+
+/* Public PIN screens retain their original dark-green access appearance. */
+.legacy-public-gate {
+  --background: 120 27% 14%;
+  --foreground: 0 0% 96%;
+  --card: 120 20% 18%;
+  --card-foreground: 0 0% 96%;
+  --muted-foreground: 0 0% 78%;
+  --input: 0 0% 100% / 0.15;
+  --primary: 142 71% 45%;
+  --primary-foreground: 0 0% 100%;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+.legacy-public-gate .win-acrylic-strong { background: hsl(var(--foreground) / 0.07); border-color: hsl(var(--foreground) / 0.1); }
+.legacy-public-gate .irm-light { --card: 0 0% 100%; background: hsl(var(--card)); }

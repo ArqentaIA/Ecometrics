@@ -3,7 +3,11 @@ import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import Navigation from "@/components/Navigation";
-import PageHeader from "@/components/PageHeader";
+import acLogo from "@/assets/logo-ac-recicladores.png";
+import logoImrGris from "@/assets/logo-imr-gris.png";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
 import ReportModal from "@/components/ReportModal";
 import ReportReopenModal from "@/components/ReportReopenModal";
@@ -103,115 +107,97 @@ const HistorialReportes = () => {
     <div className="min-h-screen">
       <Navigation />
 
-      <main className="irm-page">
-        <PageHeader
-          module="Reportes"
-          title="Historial de reportes emitidos"
-          context="Últimos 100 reportes emitidos con folio y huella SHA-256. Las vistas previas no se registran."
-          actions={canExport ? (
-            <button type="button" onClick={() => setPreparing(true)} className="irm-btn irm-btn-primary">Preparar reporte</button>
-          ) : (
-            <span className="text-xs text-muted-foreground max-w-[240px]">Preparar y abrir reportes: disponible para Administrador y Dirección.</span>
-          )}
-        />
+      {/* Hero Banner */}
+      <section className="relative overflow-hidden" style={{
+        background: "linear-gradient(135deg, hsl(120 30% 82% / 0.5), hsl(90 25% 86% / 0.5))",
+        borderBottom: "1px solid rgba(0,0,0,0.04)",
+      }}>
+        <div className="absolute inset-0 pointer-events-none">
+          <img src={acLogo} alt="" className="absolute right-[196px] top-1/2 -translate-y-1/2 h-[85%] object-contain object-right" style={{ width: "22%", opacity: 0.95 }} />
+          <div className="absolute inset-0" style={{ background: "linear-gradient(to right, hsl(120 30% 82%) 35%, hsl(120 30% 82% / 0.6) 50%, transparent 75%)" }} />
+        </div>
+        <div className="max-w-7xl mx-auto px-5 py-5 flex items-center gap-6 relative z-10">
+          <img src={logoImrGris} alt="IRM Circular Intelligence" className="h-20 w-auto object-contain" />
+          <div className="flex-1 text-center">
+            <h1 className="font-heading text-[28px] font-bold text-foreground tracking-tight uppercase">IRM Circular Intelligence</h1>
+          </div>
+        </div>
+      </section>
 
-        <ol className="irm-panel grid sm:grid-cols-2 lg:grid-cols-4 mb-4 text-sm" aria-label="Etapas de un reporte">
-          {[
-            ["1", "Preparación", "Tipo, alcance, periodo y destinatario."],
-            ["2", "Vista previa", "Sin folio; no se guarda."],
-            ["3", "Revisión", "Cifras, unidades y metodología."],
-            ["4", "Emisión", "Folio, huella y registro en este historial."],
-          ].map(([n, t, d]) => (
-            <li key={n} className="px-4 py-3 border-b lg:border-b-0 lg:border-r border-rule last:border-0">
-              <span className="text-xs font-semibold text-muted-foreground tabular-nums">Etapa {n}</span>
-              <p className="font-semibold">{t}</p>
-              <p className="text-xs text-muted-foreground">{d}</p>
-            </li>
-          ))}
-        </ol>
-
-        {error && (
-          <div className="irm-alert irm-alert-danger mb-4" role="alert">No se pudo consultar el historial: {error}</div>
-        )}
-
-        <section aria-labelledby="hist-tabla" className="irm-panel">
-          <div className="irm-panel-head !items-end">
-            <h2 id="hist-tabla" className="sr-only">Reportes emitidos</h2>
-            <div>
-              <label className="irm-label" htmlFor="hist-buscar">Buscar</label>
-              <input
-                id="hist-buscar"
-                type="search"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Folio o destinatario"
-                className="irm-input w-72 max-w-full"
-              />
-            </div>
-            <p className="text-sm text-muted-foreground tabular-nums" role="status">
-              {loading ? "Cargando…" : `${filtered.length} de ${rows.length} reportes`}
+      <div className="max-w-7xl mx-auto px-4 py-6 space-y-5">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <h2 className="text-xl font-bold text-foreground">Historial de Reportes</h2>
+            <p className="text-sm text-muted-foreground">
+              Últimos 100 reportes generados y certificados
             </p>
           </div>
+          {canExport && <Button onClick={() => setPreparing(true)}>Preparar reporte</Button>}
+          <input
+            aria-label="Buscar folio o destinatario"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Buscar folio o destinatario..."
+            className="h-9 w-64 rounded-md border border-input bg-background px-3 text-sm"
+          />
+        </div>
 
-          {loading ? (
-            <p className="irm-empty" role="status">Cargando historial…</p>
-          ) : error ? (
-            <p className="irm-empty">No hay datos que mostrar.</p>
-          ) : filtered.length === 0 ? (
-            <p className="irm-empty">{rows.length === 0 ? "Aún no hay reportes emitidos." : `Ningún reporte coincide con “${search}”.`}</p>
-          ) : (
-            <div className="irm-table-wrap">
-              <table className="irm-table irm-table-stack" style={{ minWidth: 980 }}>
-                <thead>
-                  <tr>
-                    <th>Folio</th>
-                    <th>Fecha de emisión</th>
-                    <th>Tipo</th>
-                    <th>Destinatario</th>
-                    <th>Periodo</th>
-                    <th className="num">Registros</th>
-                    <th>Huella SHA-256</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
+        {error && (
+          <div className="rounded-md bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive">
+            {error}
+          </div>
+        )}
+
+        <Card>
+          <CardContent className="p-0">
+            {loading ? (
+              <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
+                Cargando historial...
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
+                Aún no hay reportes generados.
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Folio</TableHead>
+                    <TableHead>Fecha de emisión</TableHead>
+                    <TableHead>Destinatario</TableHead>
+                    <TableHead>Tipo</TableHead>
+                    <TableHead className="text-right">Registros</TableHead>
+                    <TableHead>Hash</TableHead>
+                    <TableHead className="text-right">Acciones</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {filtered.map(r => (
-                    <tr key={r.id}>
-                      <td data-label="Folio" className="font-mono text-xs font-medium">{r.folio}</td>
-                      <td data-label="Fecha de emisión" className="whitespace-nowrap">{fmtFecha(r.fecha_generacion)}</td>
-                      <td data-label="Tipo">{TIPOS[r.tipo_reporte] ?? r.tipo_reporte}</td>
-                      <td data-label="Destinatario">{destinatario(r.parametros_json)}</td>
-                      <td data-label="Periodo">{periodo(r.parametros_json)}</td>
-                      <td data-label="Registros" className="num">{r.total_registros}</td>
-                      <td data-label="Huella SHA-256" className="font-mono text-xs text-muted-foreground" title={r.hash_sha256}>
+                    <TableRow key={r.id}>
+                      <TableCell className="font-mono text-xs font-semibold">{r.folio}</TableCell>
+                      <TableCell className="text-sm">{fmtFecha(r.fecha_generacion)}</TableCell>
+                      <TableCell className="text-sm">{destinatario(r.parametros_json)}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{r.tipo_reporte}</TableCell>
+                      <TableCell className="text-sm text-right">{r.total_registros}</TableCell>
+                      <TableCell className="font-mono text-[11px] text-muted-foreground">
                         {r.hash_sha256.slice(0, 12)}…
-                      </td>
-                      <td data-label="">
-                        <div className="flex flex-wrap gap-1.5">
-                          {canExport && sePuedeAbrir(r) && (
-                            <button className="irm-btn irm-btn-primary irm-btn-sm" onClick={() => setAbierto(r.folio)}>Abrir</button>
-                          )}
-                          <button className="irm-btn irm-btn-ghost irm-btn-sm" onClick={() => copiar(r.folio, "Folio")}>Copiar folio</button>
-                          <Link className="irm-btn irm-btn-secondary irm-btn-sm" to={`/verificar?folio=${encodeURIComponent(r.folio)}`}>Verificar</Link>
-                        </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
+                        {canExport && sePuedeAbrir(r) && <Button size="sm" onClick={() => setAbierto(r.folio)}>Abrir</Button>}
+                        <Button variant="ghost" size="sm" onClick={() => copiar(r.folio, "Folio")}>Copiar folio</Button>
+                        <Button variant="outline" size="sm" asChild>
+                          <Link to={`/verificar?folio=${encodeURIComponent(r.folio)}`}>Verificar</Link>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </main>
-
-      {preparing && canExport && (
-        <ReportModal
-          onClose={() => { setPreparing(false); setReload(n => n + 1); }}
-          periodLabel={`Acumulado ${new Date().getFullYear()}`}
-          dashYear={new Date().getFullYear()}
-          selectedMonths={null}
-        />
-      )}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+      {preparing && canExport && <ReportModal onClose={() => { setPreparing(false); setReload(n => n + 1); }} periodLabel={`Acumulado ${new Date().getFullYear()}`} dashYear={new Date().getFullYear()} selectedMonths={null} />}
       {abierto && canExport && <ReportReopenModal folio={abierto} onClose={() => setAbierto(null)} />}
     </div>
   );

@@ -3,7 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import Navigation from "@/components/Navigation";
-import PageHeader from "@/components/PageHeader";
+import HeaderLogos from "@/components/HeaderLogos";
+import { Button } from "@/components/ui/button";
 import ImpactCards from "@/components/ImpactCards";
 import ExcelUploadProcessor from "@/components/ExcelUploadProcessor";
 import NuevoClienteModal from "@/components/NuevoClienteModal";
@@ -72,7 +73,7 @@ const CostInput = ({ materialCode, defaultValue, onCommit }: {
             onCommit(materialCode, null);
           }
         }}
-        className="irm-input !w-24 !min-h-[34px] text-right font-medium tabular-nums"
+        className="win-input !w-24 !min-h-[34px] text-right font-medium tabular-nums"
         placeholder="Pendiente"
         aria-label="Precio por unidad en pesos"
       />
@@ -139,7 +140,7 @@ const KgInput = ({ materialCode, defaultValue, isBattery, disabled, onChange }: 
           }
         }}
         id={`kg-${materialCode}`}
-        className="irm-input !w-28 !min-h-[34px] text-right font-semibold tabular-nums"
+        className="win-input !w-28 !min-h-[34px] text-right font-semibold tabular-nums"
         placeholder={isBattery ? "0" : "0.000"}
       />
     </div>
@@ -343,280 +344,302 @@ const DataCapture = () => {
     <div className="min-h-screen">
       <Navigation />
 
-      <main className="irm-page">
-        <PageHeader
-          module="Captura"
-          title="Recepción de materiales"
-          context={
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>{clienteActivo ? clienteActivo.nombre : "Sin cliente seleccionado"} · {MONTHS[currentMonth]} {currentYear}</span>
-              <span className={`irm-tag ${estadoOperacion.cls}`}>{estadoOperacion.texto}</span>
-            </span>
-          }
-        />
+      {/* Header */}
+      <div className="max-w-6xl mx-auto px-5 pt-6 pb-2">
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-4">
+          <Link to="/" className="hover:text-foreground">Inicio</Link>
+          <span className="opacity-40">›</span>
+          <span className="hover:text-foreground cursor-pointer transition-colors">Captura de Datos</span>
+          <span className="opacity-40">›</span>
+          <span className="text-foreground font-medium">{MONTHS[currentMonth]} {currentYear}</span>
+        </div>
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
+          <h1 className="font-heading text-2xl font-bold tracking-tight">Captura de Datos</h1>
+          <HeaderLogos />
+        </div>
+      </div>
 
-        {/* 1. Contexto: cliente, proveedor y periodo */}
-        <section aria-label="Contexto de la operación" className="irm-panel mb-4">
-          <div className="grid gap-x-8 gap-y-4 p-4 md:grid-cols-2 xl:grid-cols-[minmax(260px,1.2fr)_minmax(200px,0.8fr)_auto]">
-            <div>
-              <label className="irm-label" htmlFor="cap-cliente">Cliente (obligatorio)</label>
-              <div className="flex flex-wrap gap-2">
-                <select
-                  id="cap-cliente"
-                  value={selectedClienteId ?? ""}
-                  onChange={e => setSelectedClienteId(e.target.value || null)}
-                  className="irm-select flex-1 min-w-[200px]"
-                  aria-invalid={!clienteActivo}
-                >
-                  <option value="">{clientesLoading ? "Cargando clientes…" : "— Seleccione un cliente —"}</option>
-                  {clientes.map(c => (
-                    <option key={c.id} value={c.id}>{c.nombre}</option>
-                  ))}
-                </select>
-                {canCreate && (
-                  <button type="button" onClick={() => setShowNuevoCliente(true)} className="irm-btn irm-btn-secondary">
-                    Nuevo cliente
-                  </button>
-                )}
-              </div>
-              {!clienteActivo && (
-                <p className="text-xs text-destructive font-medium mt-1.5">Sin cliente seleccionado: no es posible guardar capturas.</p>
-              )}
-            </div>
-            <div>
-              <label className="irm-label" htmlFor="cap-proveedor">Proveedor general</label>
-              <select id="cap-proveedor" value={provGeneral} onChange={e => aplicarProveedor(e.target.value)} className="irm-select w-full">
-                <option value="">— Elegir en cada fila —</option>
-                {PROVEEDORES.map(p => <option key={p} value={p}>{p}</option>)}
-              </select>
-              <p className="irm-note mt-1.5">
-                {provGeneral ? "Se aplica a cada material que capture; puede cambiarlo en una fila." : "Elíjalo una vez para no repetirlo en cada material."}
-              </p>
-            </div>
-            <div>
-              <span className="irm-label">Periodo · {MONTHS[currentMonth]} {currentYear}</span>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="irm-seg" role="group" aria-label="Año">
-                  <button type="button" onClick={() => setCurrentYear(currentYear - 1)} aria-label="Año anterior">−</button>
-                  <span className="px-3 flex items-center text-sm font-semibold tabular-nums border-r border-rule">{currentYear}</span>
-                  <button type="button" onClick={() => setCurrentYear(currentYear + 1)} aria-label="Año siguiente">+</button>
-                </div>
-                <div className="irm-seg" role="group" aria-label="Mes">
-                  {MONTHS.map((m, i) => (
-                    <button key={m} type="button" aria-pressed={i === currentMonth} onClick={() => setCurrentMonth(i)}>{m}</button>
-                  ))}
-                </div>
-              </div>
-            </div>
+      {/* Period Selector */}
+      <div className="max-w-6xl mx-auto px-5 mb-5">
+        <div className="flex items-center gap-5 flex-wrap">
+          <div className="flex flex-wrap gap-0.5 bg-secondary rounded-lg p-0.5">
+            {MONTHS.map((m, i) => (
+              <button
+                key={m}
+                onClick={() => setCurrentMonth(i)}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
+                  i === currentMonth
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground hover:bg-card/50"
+                }`}
+              >
+                {m}
+              </button>
+            ))}
           </div>
-        </section>
+          <div className="flex items-center gap-0.5 bg-secondary rounded-lg p-0.5">
+            <button onClick={() => setCurrentYear(currentYear - 1)}
+              className="win-btn-subtle px-2 py-1 text-xs rounded-md">−</button>
+            <span className="px-3 py-1 text-sm font-semibold">{currentYear}</span>
+            <button onClick={() => setCurrentYear(currentYear + 1)}
+              className="win-btn-subtle px-2 py-1 text-xs rounded-md">+</button>
+          </div>
+        </div>
+      </div>
 
-        <NuevoClienteModal
-          open={showNuevoCliente}
-          onClose={() => setShowNuevoCliente(false)}
-          onCreate={handleCreateCliente}
-        />
+      {/* Cliente (Fase 2 — trazabilidad por cliente) */}
+      <div className="max-w-6xl mx-auto px-5 mb-5">
+        <div className="rounded-xl border border-border bg-card/60 backdrop-blur-sm p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm font-semibold">Cliente</span>
+            <select
+              value={selectedClienteId ?? ""}
+              onChange={e => setSelectedClienteId(e.target.value || null)}
+              className="win-input text-sm min-w-0 max-w-lg"
+            >
+              <option value="">{clientesLoading ? "Cargando clientes…" : "— Seleccione un cliente —"}</option>
+              {clientes.map(c => (
+                <option key={c.id} value={c.id}>{c.nombre}</option>
+              ))}
+            </select>
+            {canCreate && (
+              <button
+                type="button"
+                onClick={() => setShowNuevoCliente(true)}
+                className="win-btn-standard text-xs px-3"
+              >
+                + Nuevo cliente
+              </button>
+            )}
+          </div>
+          <div className="mt-2 text-xs">
+            {clienteActivo ? (
+              <span className="text-primary font-semibold">Cliente activo: {clienteActivo.nombre}</span>
+            ) : (
+              <span className="text-destructive font-medium">
+                Sin cliente seleccionado — no es posible confirmar capturas.
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
 
-        <div className="irm-tabs mb-4" role="tablist" aria-label="Forma de captura">
-          {["Captura manual", "Importar Excel / CSV"].map((t, i) => (
-            <button key={t} type="button" role="tab" aria-selected={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
-          ))}
+      <NuevoClienteModal
+        open={showNuevoCliente}
+        onClose={() => setShowNuevoCliente(false)}
+        onCreate={handleCreateCliente}
+      />
+
+      <div className="max-w-6xl mx-auto px-5 mb-5 flex flex-wrap items-center gap-3">
+        <label htmlFor="cap-proveedor" className="text-sm font-semibold">Proveedor general</label>
+        <select id="cap-proveedor" value={provGeneral} onChange={e => aplicarProveedor(e.target.value)} className="win-select">
+          <option value="">Elegir en cada fila</option>
+          {PROVEEDORES.map(p => <option key={p} value={p}>{p}</option>)}
+        </select>
+      </div>
+
+      {/* Tabs */}
+      <div className="max-w-6xl mx-auto px-5 mb-6">
+        <div className="flex gap-0 border-b border-border">
+          {["📋 Captura por Material", "📂 Subir Excel / CSV"].map((t, i) => {
+            const disabled = false;
+            return (
+              <button
+                key={t}
+                onClick={() => { if (!disabled) setActiveTab(i); }}
+                disabled={disabled}
+                className={`relative pb-3 px-4 text-sm transition-all duration-150 ${
+                  disabled
+                    ? "text-muted-foreground/50 cursor-not-allowed"
+                    : activeTab === i
+                      ? "text-foreground font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t}
+                {disabled && <span className="ml-1.5 text-[10px] align-middle">🚫</span>}
+                {!disabled && activeTab === i && (
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-[3px] bg-primary rounded-t-full" />
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        {activeTab === 0 ? (
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px] items-start">
-            {/* 2. Entrada de materiales */}
-            <section aria-labelledby="cap-materiales" className="irm-panel min-w-0">
-              <div className="irm-panel-head">
-                <div>
-                  <h2 id="cap-materiales" className="irm-panel-title">Materiales</h2>
-                  <p className="irm-note">
-                    {texto ? `${visibles.length} de ${materialEntries.length} materiales` : `${materialEntries.length} materiales`} · campo vacío = sin dato; 0.00 en precio = cero registrado
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-end gap-2">
-                  <div>
-                    <label className="sr-only" htmlFor="cap-buscar">Buscar material</label>
-                    <input id="cap-buscar" type="search" value={buscar} onChange={e => setBuscar(e.target.value)}
-                      placeholder="Buscar material" className="irm-input !min-h-[34px] w-52 max-w-full" />
+      </div>
+
+      {activeTab === 0 ? (
+        <div className="max-w-6xl mx-auto px-5 pb-8">
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+              <span className="text-sm font-semibold text-foreground">Materiales</span>
+              <input type="search" aria-label="Buscar material" value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar material" className="win-input !w-52" />
+              <button onClick={clearAll} className="win-btn-standard text-xs px-3">Limpiar todo</button>
+            </div>
+
+            <div className="space-y-2 overflow-y-auto pr-1 hide-scrollbar">
+              {visibles.map((entry, idx) => {
+                const state = getState(entry.material.code);
+                const ts = state.timestamp ? formatTimestamp(state.timestamp) : null;
+                const isBattery = esPorPieza(entry.material);
+                const precioFila = costPerKgMap[entry.material.code] ?? null;
+
+                return (
+                  <div
+                    key={`${captureScopeKey}|${entry.material.code}`}
+                    className={`win-card p-4 transition-all duration-150 ${
+                      entry.isConfirmed
+                        ? "border-l-[3px] border-l-primary shadow-[0_2px_12px_-2px_hsl(var(--primary)/0.25)] bg-primary/[0.03]"
+                        : state.confirmed
+                          ? "border-l-[3px] border-l-primary shadow-[0_2px_12px_-2px_hsl(var(--primary)/0.25)] bg-primary/[0.03]"
+                          : ""
+                    }`}
+                    style={{ animation: `fadeSlideUp 300ms ${idx * 30}ms both` }}
+                  >
+                    <div className="flex flex-wrap items-center gap-4">
+                      <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold shrink-0">
+                        {idx + 1}
+                      </div>
+
+                      <div className="min-w-[160px]">
+                        <div className="text-sm font-semibold leading-tight text-foreground">{entry.material.name}</div>
+                        <div className="text-[11px] text-muted-foreground">{entry.material.code}</div>
+                      </div>
+
+                      {/* PESO — dato principal obligatorio */}
+                      <div className="flex flex-col gap-0.5 shrink-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-primary">
+                          {isBattery ? "Piezas *" : "Peso (kg) *"}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <KgInput
+                            materialCode={entry.material.code}
+                            defaultValue={entry.kg}
+                            isBattery={isBattery}
+                            disabled={entry.isConfirmed && !permissions.canReopenCapture}
+                            onChange={handleKgChange}
+                          />
+                          <span className="text-xs text-muted-foreground font-medium">{isBattery ? "pzas" : "kg"}</span>
+                        </div>
+                      </div>
+
+                      {/* MONTO — opcional, separado del peso */}
+                      <div className="flex flex-col gap-0.5 shrink-0 pl-3 border-l border-border/60">
+                        <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          Precio {isBattery ? "$/pza" : "$/kg"} (opcional)
+                        </span>
+                        {permissions.canEditPrice ? (
+                          <CostInput
+                            materialCode={entry.material.code}
+                            defaultValue={precioFila}
+                            onCommit={(code, val) => setCostPerKg(code, val)}
+                          />
+                        ) : (
+                          <span className="win-input !w-24 text-right font-semibold text-sm tabular-nums bg-muted/50 cursor-not-allowed opacity-75">
+                            {precioFila === null ? "pendiente" : precioFila.toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Proveedor selector */}
+                      <select
+                        value={proveedorMap[entry.material.code] ?? ""}
+                        onChange={e => setProveedor(entry.material.code, e.target.value)}
+                        disabled={entry.isConfirmed && !permissions.canReopenCapture}
+                        className="win-input !w-36 text-xs"
+                      >
+                        <option value="">Proveedor…</option>
+                        {PROVEEDORES.map(p => (
+                          <option key={p} value={p}>{p}</option>
+                        ))}
+                      </select>
+
+                      {/* Economic impact calculated */}
+                      {entry.kg > 0 && (
+                        <div className="min-w-0 px-2 py-1 rounded-md bg-accent/50 text-xs font-semibold text-foreground break-words">
+                          <span className="text-muted-foreground font-normal">
+                            {entry.kg} {isBattery ? "pzas" : "kg"} × {precioFila === null ? "precio pendiente" : `$${precioFila.toFixed(2)}`} ={" "}
+                          </span>
+                          {precioFila === null
+                            ? <span className="text-amber-600">sin valor económico</span>
+                            : <>💰 ${formatKPI("economic_impact", entry.kpis.economic_impact)} <span className="text-muted-foreground font-normal">MXN</span></>}
+                        </div>
+                      )}
+
+                      <span className={`win-badge ${state.confirmed && !state.pending ? "win-badge-success" : "win-badge-info"}`}>
+                        {state.confirmed && !state.pending ? "Guardada ✓" : entry.kg > 0 ? motivoBloqueo(entry.material.code, entry.kg) ?? "Lista para guardar" : "Sin cantidad"}
+                      </span>
+
+                      <div className="shrink-0 min-w-[100px] text-right">
+                        {ts ? (
+                          <div className="text-[11px] leading-tight">
+                            <div className="text-muted-foreground">Actualizado</div>
+                            <div className="font-medium text-foreground">{ts.date}</div>
+                            <div className="text-muted-foreground">{ts.time}</div>
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-muted-foreground italic">Sin registro</div>
+                        )}
+                      </div>
+
+                      {!isBattery && (
+                        <button
+                          onClick={() => setOpenImpact(prev => ({ ...prev, [entry.material.code]: !prev[entry.material.code] }))}
+                          className="shrink-0 text-xs font-medium px-3 py-1.5 rounded-md border border-primary/20 bg-primary/5 text-primary hover:bg-primary/10 transition-colors whitespace-nowrap"
+                        >
+                          {openImpact[entry.material.code] ? "▲ Ocultar" : "🌿 Ver impacto"}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Yield info — from catalog (hidden for BATERIAS) */}
+                    {!isBattery && (
+                      <>
+                        <div className="mt-1.5 ml-12 text-[11px] text-muted-foreground">
+                          Yield: <span className="font-medium">{(entry.material.default_yield * 100).toFixed(0)}%</span>
+                          {" → "}KG netos estimados: <span className="font-semibold text-foreground">{formatKPI("kg_netos", entry.kpis.kg_netos)} kg</span>
+                          <span className="ml-2 italic">(pérdida típica: {entry.material.yield_loss_reason})</span>
+                        </div>
+                        <div className="mt-1 ml-12 text-[10px] text-muted-foreground/70 italic">
+                          Indicadores ambientales calculados sobre kg netos estimados. El valor económico se calcula sobre kg brutos capturados.
+                        </div>
+                      </>
+                    )}
+                    {isBattery && (
+                      <div className="mt-1.5 ml-12 text-[11px] text-muted-foreground italic">
+                        🔋 Material por pieza — no suma kg, merma ni rendimiento. Valor = piezas × precio por pieza.
+                      </div>
+                    )}
+
+                    {rowErrors[entry.material.code] && (
+                      <div className="mt-2 ml-12 text-[11px] text-destructive font-medium" role="alert">
+                        No se guardó: {rowErrors[entry.material.code]}
+                      </div>
+                    )}
+
+                    {state.pending && (
+                      <div className="mt-2 ml-12 text-[11px] text-amber-600 font-medium flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
+                        Pendiente de guardar
+                      </div>
+                    )}
+
+                    {!isBattery && openImpact[entry.material.code] && (
+                      <ImpactCards kpis={entry.kpis} kgNetos={entry.kpis.kg_netos} />
+                    )}
                   </div>
-                  <button onClick={clearAll} className="irm-btn irm-btn-secondary irm-btn-sm">Limpiar cantidades</button>
-                </div>
-              </div>
-              {visibles.length === 0 && (
-                <p className="irm-empty">
-                  Ningún material coincide con “{buscar}”.{" "}
-                  <button type="button" className="underline underline-offset-2" onClick={() => setBuscar("")}>Ver todos</button>
-                </p>
-              )}
-              <div className="irm-table-wrap">
-                <table className="irm-table irm-table-stack" style={{ minWidth: 1040 }}>
-                  <thead>
-                    <tr>
-                      <th>Material</th>
-                      <th>Unidad</th>
-                      <th className="num">Cantidad bruta</th>
-                      <th className="num">Rendimiento</th>
-                      <th className="num">Neto estimado</th>
-                      <th className="num">Precio por unidad</th>
-                      <th className="num">Importe (MXN)</th>
-                      <th>Proveedor</th>
-                      <th>Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibles.map(entry => {
-                      const code = entry.material.code;
-                      const state = getState(code);
-                      const ts = state.timestamp ? formatTimestamp(state.timestamp) : null;
-                      const porPieza = esPorPieza(entry.material);
-                      const unidad = porPieza ? "pza" : "kg";
-                      const precioFila = costPerKgMap[code] ?? null;
-                      const bloqueada = entry.isConfirmed && !permissions.canReopenCapture;
-                      const guardada = state.confirmed && !state.pending;
-                      const motivo = motivoBloqueo(code, entry.kg);
-                      const na = <span className="text-muted-foreground" title="No aplica a materiales por pieza">N/A</span>;
-                      const vacio = <span className="text-muted-foreground">—</span>;
+                );
+              })}
+            </div>
 
-                      return (
-                        <Fragment key={`${captureScopeKey}|${code}`}>
-                          <tr className={guardada || entry.isConfirmed ? "bg-[hsl(var(--success-surface))]" : ""}>
-                            <td data-label="">
-                              <span className="font-medium">{entry.material.name}</span>
-                              <span className="block text-xs text-muted-foreground">{code}</span>
-                            </td>
-                            <td data-label="Unidad" className="text-muted-foreground">{unidad}</td>
-                            <td data-label={`Cantidad bruta (${unidad})`} className="num">
-                              <label className="sr-only" htmlFor={`kg-${code}`}>Cantidad bruta de {entry.material.name} en {unidad}</label>
-                              <KgInput
-                                materialCode={code}
-                                defaultValue={entry.kg}
-                                isBattery={porPieza}
-                                disabled={bloqueada}
-                                onChange={handleKgChange}
-                              />
-                            </td>
-                            <td data-label="Rendimiento" className="num">{porPieza ? na : `${(entry.material.default_yield * 100).toFixed(0)}%`}</td>
-                            <td data-label="Neto estimado" className="num">
-                              {porPieza ? na : entry.kg > 0 ? <>{formatKPI("kg_netos", entry.kpis.kg_netos)} <span className="text-muted-foreground">kg</span></> : vacio}
-                            </td>
-                            <td data-label={`Precio por ${unidad} (MXN)`} className="num">
-                              {permissions.canEditPrice ? (
-                                <CostInput materialCode={code} defaultValue={precioFila} onCommit={(c, val) => setCostPerKg(c, val)} />
-                              ) : (
-                                <span title="Su rol no permite editar precios" className={precioFila === null ? "text-warning" : ""}>
-                                  {precioFila === null ? "Pendiente" : `$${precioFila.toFixed(2)}`}
-                                </span>
-                              )}
-                            </td>
-                            <td data-label="Importe (MXN)" className="num font-semibold">
-                              {entry.kg > 0
-                                ? precioFila === null
-                                  ? <span className="text-warning font-medium">Precio pendiente</span>
-                                  : `$${formatKPI("economic_impact", entry.kpis.economic_impact)}`
-                                : vacio}
-                            </td>
-                            <td data-label="Proveedor">
-                              <select
-                                aria-label={`Proveedor de ${entry.material.name}`}
-                                value={proveedorMap[code] ?? (entry.kg > 0 ? "" : provGeneral)}
-                                onChange={e => setProveedor(code, e.target.value)}
-                                disabled={bloqueada}
-                                className="irm-select !min-h-[34px] text-[13px] w-36"
-                              >
-                                <option value="">Seleccione…</option>
-                                {PROVEEDORES.map(p => <option key={p} value={p}>{p}</option>)}
-                              </select>
-                            </td>
-                            <td data-label="">
-                              <div className="flex flex-col items-start gap-1 md:items-start">
-                                {guardada ? (
-                                  <span className="irm-tag irm-tag-ok">Guardada{ts ? ` · ${ts.time}` : ""}</span>
-                                ) : entry.kg > 0 ? (
-                                  motivo
-                                    ? <span className="irm-tag irm-tag-warn">{motivo}</span>
-                                    : <span className="irm-tag irm-tag-neutral">Lista para guardar</span>
-                                ) : (
-                                  <span className="text-xs text-muted-foreground">Sin cantidad</span>
-                                )}
-                                {!porPieza && entry.kg > 0 && (
-                                  <button
-                                    type="button"
-                                    aria-expanded={!!openImpact[code]}
-                                    onClick={() => setOpenImpact(prev => ({ ...prev, [code]: !prev[code] }))}
-                                    className="text-xs underline underline-offset-2 text-muted-foreground hover:text-foreground min-h-[24px]"
-                                  >
-                                    {openImpact[code] ? "Ocultar impacto estimado" : "Ver impacto estimado"}
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                          {(rowErrors[code] || (!porPieza && openImpact[code])) && (
-                            <tr>
-                              <td colSpan={9} data-label="" className="!block md:!table-cell bg-accent/50">
-                                {rowErrors[code] && (
-                                  <p className="text-sm text-destructive font-medium text-left" role="alert">
-                                    No se guardó {entry.material.name}: {rowErrors[code]} Sus datos permanecen en pantalla.
-                                  </p>
-                                )}
-                                {!porPieza && openImpact[code] && (
-                                  <div className="text-left w-full">
-                                    <ImpactCards kpis={entry.kpis} kgNetos={entry.kpis.kg_netos} />
-                                    {entry.material.yield_loss_reason && (
-                                      <p className="irm-note mt-2">Pérdida típica: {entry.material.yield_loss_reason}</p>
-                                    )}
-                                  </div>
-                                )}
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <p className="irm-note px-4 py-3 border-t border-rule">
-                Neto estimado = cantidad bruta × rendimiento del material. Los indicadores ambientales se estiman sobre el neto; el importe se calcula sobre la cantidad bruta.
-                Los materiales por pieza no suman kg, merma ni rendimiento. Factores: GHG Protocol y EPA WARM v16 (diciembre 2023).
+            <div className="mt-4 win-card p-4 border border-border">
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                <span className="font-semibold text-foreground">Metodología: </span>
+                Los factores de conversión utilizados se basan en metodologías y referencias técnicas reconocidas internacionalmente, como el GHG Protocol, la EPA Waste Reduction Model (WARM) v16 (diciembre 2023) y literatura especializada del sector de reciclaje. Indicadores calculados sobre kg netos recuperados (kg capturados × yield del material).
               </p>
-            </section>
-
-            {/* 3. Revisión y 4. acción */}
-            <aside aria-labelledby="cap-revision" className="irm-panel xl:sticky xl:top-14">
-              <div className="irm-panel-head">
-                <h2 id="cap-revision" className="irm-panel-title">Revisión</h2>
-                <span className={`irm-tag ${estadoOperacion.cls}`}>{borradores.length > 0 ? "Borrador" : guardadas > 0 ? "Guardado" : "Vacío"}</span>
-              </div>
-              <dl className="irm-dl">
-                <div><dt>Cliente</dt><dd className="!font-medium">{clienteActivo?.nombre ?? "—"}</dd></div>
-                <div><dt>Periodo</dt><dd>{MONTHS[currentMonth]} {currentYear}</dd></div>
-                <div><dt>Filas sin guardar</dt><dd>{borradores.length}</dd></div>
-                <div><dt>Cantidad bruta</dt><dd>{borradores.length ? fmt2(rev.bruto) : "—"} <span className="font-normal text-muted-foreground">kg</span></dd></div>
-                <div><dt>Neto estimado</dt><dd>{borradores.length ? fmt2(rev.neto) : "—"} <span className="font-normal text-muted-foreground">kg</span></dd></div>
-                {rev.piezas > 0 && <div><dt>Piezas (aparte)</dt><dd>{rev.piezas.toLocaleString("es-MX")} <span className="font-normal text-muted-foreground">pza</span></dd></div>}
-                <div>
-                  <dt>Importe</dt>
-                  <dd>
-                    {borradores.length ? `$${fmt2(rev.importe)}` : "—"} <span className="font-normal text-muted-foreground">MXN</span>
-                    {rev.sinPrecio > 0 && <span className="block text-xs font-medium text-warning">{rev.sinPrecio} con precio pendiente</span>}
-                  </dd>
-                </div>
-              </dl>
-              <div className="px-4 py-3 border-t border-border">
-                <p className="irm-label">Requisitos para guardar</p>
-                <ul className="space-y-1.5 text-sm">
-                  {req(!!selectedClienteId, "Cliente seleccionado")}
-                  {req(borradores.length > 0, "Al menos una cantidad capturada")}
-                  {req(borradores.length > 0 && rev.sinProveedor === 0, rev.sinProveedor > 0 ? `Proveedor en cada fila (faltan ${rev.sinProveedor})` : "Proveedor en cada fila")}
-                  {req(puedeConfirmar, puedeConfirmar ? `Rol con permiso (${roleLabel})` : `Su rol (${roleLabel}) no permite guardar`)}
-                </ul>
-              </div>
-            </aside>
-
+            </div>
             {/* Acción única, siempre a la vista */}
-            <div className="xl:col-span-2 sticky bottom-0 z-40 bg-card border border-border border-t-2 border-t-primary px-4 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <div className="sticky bottom-0 z-40 bg-card border border-border border-t-2 border-t-primary px-4 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
               <div className="text-sm min-w-0" role="status">
                 {borradores.length > 0 ? (
                   <>
@@ -648,16 +671,19 @@ const DataCapture = () => {
               <button
                 onClick={confirmarListas}
                 disabled={listas.length === 0 || confirmandoTodas}
-                className="irm-btn irm-btn-primary !min-h-[44px] px-6"
+                className="win-btn-accent !min-h-[44px] px-6"
               >
                 {confirmandoTodas ? "Guardando…" : listas.length > 0 ? `Guardar captura (${listas.length})` : "Guardar captura"}
               </button>
             </div>
           </div>
-        ) : (
+        </div>
+      ) : (
+        <div className="max-w-6xl mx-auto px-5 pb-8">
           <ExcelUploadProcessor clienteNombre={clienteActivo?.nombre ?? null} />
-        )}
-      </main>
+        </div>
+      )}
+
     </div>
   );
 };

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import { useNavigate } from "react-router-dom";
-import logoImr from "@/assets/logo-imr.png";
 import logoAC from "@/assets/logo-ac-recicladores.png";
+import logoImr from "@/assets/logo-imr.png";
 
 const Login = () => {
   const { login } = useEcoMetrics();
@@ -27,50 +27,63 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <div className="h-1.5 bg-nav" />
-      <main className="flex-1 flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-[400px]">
-          <div className="irm-panel p-7">
-            <div className="irm-light bg-card flex items-center justify-between gap-4 mb-6 px-4 py-3 rounded-[3px]">
-              <img src={logoImr} alt="IRM Circular Intelligence" className="h-20 w-auto object-contain" />
-              <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-20 w-auto object-contain" />
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden"
+      style={{
+        background: "linear-gradient(135deg, hsl(120 20% 94%) 0%, hsl(90 18% 95%) 100%)",
+      }}>
+      <div className="absolute inset-0 opacity-[0.03]"
+        style={{
+          backgroundImage: "radial-gradient(circle, hsl(120 20% 20%) 0.5px, transparent 0.5px)",
+          backgroundSize: "20px 20px",
+        }} />
+      <div className="animate-fade-slide-up relative z-10 w-full max-w-[400px] mx-4">
+        <div className="win-acrylic-strong rounded-xl p-8">
+          <div className="flex flex-col items-center mb-7">
+            <div className="flex items-center justify-center gap-5 mb-4">
+              <img src={logoImr} alt="IRM Circular Intelligence" className="h-20 object-contain" />
+              <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-20 object-contain" />
             </div>
-            <h1 className="text-[26px] leading-tight font-semibold">Acceso a la plataforma</h1>
-            <p className="text-sm text-muted-foreground mt-1 mb-6">IRM Circular Intelligence</p>
-
-            {error && (
-              <div className="irm-alert irm-alert-danger mb-4" role="alert">{error}</div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="irm-label" htmlFor="login-email">Correo electrónico</label>
-                <input id="login-email" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)}
-                  className="irm-input" placeholder="usuario@empresa.com" required />
-              </div>
-              <div>
-                <label className="irm-label" htmlFor="login-password">Contraseña</label>
-                <div className="flex gap-2">
-                  <input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password}
-                    onChange={e => setPassword(e.target.value)} className="irm-input" required />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} aria-pressed={showPassword}
-                    className="irm-btn irm-btn-secondary shrink-0">
-                    {showPassword ? "Ocultar" : "Mostrar"}
-                  </button>
-                </div>
-              </div>
-              <button type="submit" disabled={loading} className="irm-btn irm-btn-primary w-full !min-h-[44px]">
-                {loading ? "Verificando…" : "Iniciar sesión"}
-              </button>
-            </form>
-
-            <p className="text-xs text-muted-foreground mt-5 pt-4 border-t border-rule">
-              El registro es cerrado. Para obtener acceso o restablecer su contraseña, solicítelo al administrador de la plataforma.
-            </p>
+            <h1 className="font-heading text-[26px] text-center font-bold text-foreground mt-2 tracking-tight">IRM Circular Intelligence</h1>
+            <p className="text-xs text-muted-foreground mt-1">Inicia sesión para continuar</p>
           </div>
+
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-foreground mb-1.5">Correo electrónico</label>
+              <input aria-label="Correo electrónico" autoComplete="username" type="email" value={email} onChange={e => setEmail(e.target.value)}
+                className="win-input" placeholder="usuario@empresa.com" required />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-foreground mb-1.5">Contraseña</label>
+              <div className="relative">
+                <input aria-label="Contraseña" autoComplete="current-password" type={showPassword ? "text" : "password"} value={password}
+                  onChange={e => setPassword(e.target.value)} className="win-input pr-10"
+                  placeholder="••••••••" required />
+                <button aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"} type="button" onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors text-sm">
+                  {showPassword ? "🙈" : "👁️"}
+                </button>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground pt-1">Para obtener acceso o restablecer su contraseña, solicítelo al administrador.</p>
+            <button type="submit" disabled={loading}
+              className="win-btn-accent w-full h-10 text-sm font-semibold disabled:opacity-70 mt-2">
+              {loading ? (
+                <span className="inline-block w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin-slow" />
+              ) : "Iniciar Sesión"}
+            </button>
+          </form>
         </div>
-      </main>
+        <p className="text-center text-[10px] text-muted-foreground mt-4 opacity-60">
+          IRM Circular Intelligence v2.0 · Plataforma de Sustentabilidad
+        </p>
+      </div>
     </div>
   );
 };

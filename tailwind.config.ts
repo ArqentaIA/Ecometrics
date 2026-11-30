@@ -93,24 +93,9 @@ export default {
         },
       },
       borderRadius: {
-        sm: "1px",
-        DEFAULT: "2px",
-        md: "2px",
         lg: "var(--radius)",
-        xl: "var(--radius)",
-        "2xl": "var(--radius)",
-        "3xl": "var(--radius)",
-      },
-      boxShadow: {
-        sm: "none",
-        DEFAULT: "none",
-        md: "none",
-        lg: "var(--shadow-flyout)",
-        xl: "var(--shadow-dialog)",
-        "2xl": "var(--shadow-dialog)",
-      },
-      backdropBlur: {
-        none: "0", sm: "0", DEFAULT: "0", md: "0", lg: "0", xl: "0", "2xl": "0", "3xl": "0",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
       },
       keyframes: {
         "accordion-down": {

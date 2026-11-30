@@ -4,15 +4,14 @@ Alcance: recorrido Acceso → Captura → Registros → Dashboard → Reportes. 
 
 - [x] Acceso y menú: operador entra a Captura; menú en orden de trabajo
 - [x] Captura: un solo botón de guardar siempre visible, proveedor general visible, buscador, enlace a Registros
-- [x] Registros: pestañas con conteo, filtro por cliente, años según los datos
+- [x] Registros: selector de estado con conteo, filtro por cliente, años según los datos
 - [x] Dashboard: selector de cliente, «Año completo», «Solo con movimiento»
 - [x] Reportes: preparar desde Reportes, abrir un reporte emitido, ocultar lo que el rol no puede usar
 
-## Rediseño «sala de control oscura» (nov 2026)
-- [x] Tema oscuro en toda la plataforma (logotipos sobre placa clara; reportes y PDF siguen en blanco)
-- [x] Dashboard con indicadores clave grandes y gráficas (mensual, ranking de materiales, valor económico)
-- [x] Ajustar Dashboard a la referencia «Panel ejecutivo de inteligencia industrial»: jerarquía compacta, tendencias y verificación visual con ejemplos temporales (sin sesión real)
-- [ ] Llevar Captura, Registros, Reportes y enlaces públicos al mismo nivel (indicadores y gráficas) cuando el usuario apruebe el Dashboard
+## Recuperar apariencia anterior a todos los rediseños
+- [x] Restaurar fondos, colores, tipografía, navegación y distribución anteriores en todas las pantallas.
+- [x] Conservar cálculos, permisos, guardado, filtros, trazabilidad y reproducción de reportes.
+- [x] Comprobar pruebas y pantallas disponibles sin modificar datos reales: 26 pruebas pasan; revisión en 1236 y 390 px sin errores ni desbordamiento. Pantallas internas y vista previa del reporte comprobadas con ejemplos aislados, sin escrituras reales; sesión real no disponible.
 
 ## Abierto (requiere decisión o acceso del usuario)
 - [ ] Probar con una cuenta real Dashboard, Captura, Registros, Reportes, Tracking, Tokens e Importación (solo se probaron con datos de ejemplo simulados; no hay acceso automático a cuentas de este backend)
@@ -22,5 +21,3 @@ Alcance: recorrido Acceso → Captura → Registros → Dashboard → Reportes. 
 - [ ] Triggers de la Fase 2 (cliente obligatorio / inmutable) siguen sin aplicarse
 - [ ] Edición de cantidades de una operación ya guardada (hoy: anular y volver a capturar)
 - [ ] Revisar etiquetas de variación porcentual y participaciones (periodos y denominadores)
-- [ ] Ajustar composición de Captura y Tracking cuando el usuario adjunte sus referencias y confirme el alcance
-- [ ] Fecha de señal GPS real en Tracking

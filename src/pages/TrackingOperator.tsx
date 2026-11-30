@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useTrackingStore } from "@/stores/useTrackingStore";
+import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 
 const TrackingOperator = () => {
@@ -67,46 +68,39 @@ const TrackingOperator = () => {
 
   const statusLabel = {
     programada: "Programada",
-    en_transito: "En tránsito",
-    en_proceso: "En proceso",
-    finalizada: "Finalizada",
+    en_transito: "🚚 En tránsito",
+    en_proceso: "📍 En proceso",
+    finalizada: "✓ Finalizada",
   }[route.status];
-  const statusCls = {
-    programada: "irm-tag-neutral",
-    en_transito: "irm-tag-info",
-    en_proceso: "irm-tag-warn",
-    finalizada: "irm-tag-ok",
-  }[route.status];
-  const POINT: Record<string, { label: string; cls: string }> = {
-    pendiente: { label: "Pendiente", cls: "irm-tag-neutral" },
-    en_atencion: { label: "En atención", cls: "irm-tag-warn" },
-    completado: { label: "Completada", cls: "irm-tag-ok" },
-  };
 
   return (
-    <div className="min-h-screen">
-      <div className="h-1.5 bg-nav" />
-      <main className="max-w-md mx-auto px-4 pb-10">
-        <header className="pt-5 pb-4">
-          <p className="irm-eyebrow mb-1">IRM Circular Intelligence · Tracking</p>
-          <h1 className="text-[26px] leading-tight font-semibold">{route.nombre}</h1>
-          <p className="text-sm text-muted-foreground mt-1">Operador: {route.operador}</p>
-          <span className="irm-tag irm-tag-warn mt-2">Modo demostración</span>
+    <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 text-white p-4">
+      <div className="max-w-md mx-auto">
+        <div className="text-center mb-3">
+          <h1 className="font-heading text-[18px] font-bold tracking-tight uppercase">IRM Circular Intelligence</h1>
+        </div>
+        <header className="mb-4">
+          <p className="text-[11px] uppercase tracking-wider text-slate-400">Tracking Operativo</p>
+          <h2 className="text-xl font-bold">{route.nombre}</h2>
+          <p className="text-sm text-slate-300">Operador: {route.operador}</p>
         </header>
 
-        <section className="irm-panel mb-4">
-          <dl className="irm-dl">
-            <div><dt>Estado</dt><dd><span className={`irm-tag ${statusCls}`}>{statusLabel}</span></dd></div>
-            <div>
-              <dt>Última posición</dt>
-              <dd className="!font-medium">{lastUpdateMin !== null ? `hace ${lastUpdateMin} min (demostración)` : "Sin posición registrada"}</dd>
-            </div>
-          </dl>
-        </section>
+        <div className="bg-white/10 backdrop-blur rounded-xl p-4 mb-4 border border-white/10">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-slate-300">Estado</span>
+            <span className="text-sm font-semibold">{statusLabel}</span>
+          </div>
+          {lastUpdateMin !== null && (
+            <p className="text-[11px] text-slate-400 mt-1">
+              Última posición de demostración hace {lastUpdateMin} min
+            </p>
+          )}
+          {lastUpdateMin === null && <p className="text-[11px] text-slate-400 mt-1">Sin posición registrada · modo demostración</p>}
+        </div>
 
         {route.status === "programada" && (
-          <button
-            className="irm-btn irm-btn-primary w-full !min-h-[52px] text-base"
+          <Button
+            className="w-full h-14 text-base bg-blue-600 hover:bg-blue-700"
             onClick={() => {
               startRoute(route.id);
               pushLocation(route.id, {
@@ -114,106 +108,122 @@ const TrackingOperator = () => {
                 lng: route.points[0].lng - 0.008,
                 timestamp: Date.now(),
               });
-              toast({ title: "Ruta iniciada", description: "Posición de demostración activa." });
+              toast({ title: "Ruta iniciada", description: "Posición de demostración activa; sin señal GPS conectada." });
             }}
           >
-            Iniciar ruta
-          </button>
+            🚀 Iniciar Ruta
+          </Button>
         )}
 
         {(route.status === "en_transito" || route.status === "en_proceso") && (
           <div className="space-y-3">
-            <section className="irm-panel p-4">
-              <p className="irm-label">Próxima parada</p>
+            <div className="bg-white/5 rounded-xl p-4 border border-white/10">
+              <p className="text-[11px] uppercase tracking-wider text-slate-400 mb-1">Próximo punto</p>
               {currentPoint ? (
                 <>
-                  <p className="text-lg font-semibold">{currentPoint.nombre}</p>
-                  <p className="text-xs text-muted-foreground">{currentPoint.centro_id} · {currentPoint.lat.toFixed(4)}, {currentPoint.lng.toFixed(4)}</p>
+                  <p className="text-lg font-bold">{currentPoint.nombre}</p>
+                  <p className="text-xs text-slate-400">{currentPoint.centro_id}</p>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    {currentPoint.lat.toFixed(4)}, {currentPoint.lng.toFixed(4)}
+                  </p>
 
                   <div className="grid grid-cols-1 gap-2 mt-4">
                     {currentPoint.status === "pendiente" && (
-                      <button
-                        className="irm-btn irm-btn-primary !min-h-[48px]"
+                      <Button
+                        className="h-12 bg-amber-500 hover:bg-amber-600 text-white"
                         onClick={() => {
                           setPointStatus(route.id, currentPoint.id, "en_atencion");
-                          toast({ title: "Llegada registrada" });
+                          toast({ title: "Llegaste al punto" });
                         }}
                       >
-                        Registrar llegada
-                      </button>
+                        📍 Llegué al punto
+                      </Button>
                     )}
                     {currentPoint.status === "en_atencion" && (
                       <>
-                        <button
-                          className="irm-btn irm-btn-secondary !min-h-[48px]"
+                        <Button
+                          variant="secondary"
+                          className="h-12"
                           onClick={() => {
                             setEvidence(route.id, currentPoint.id, `mock://photo-${Date.now()}.jpg`);
-                            toast({ title: "Evidencia marcada", description: "Demostración: no se sube ningún archivo." });
+                            toast({ title: "Evidencia subida", description: "Foto + GPS + timestamp" });
                           }}
                         >
-                          {currentPoint.evidencia_url ? "Evidencia marcada" : "Marcar evidencia"}
-                        </button>
-                        <button
-                          className="irm-btn irm-btn-primary !min-h-[48px]"
+                          📷 Subir evidencia {currentPoint.evidencia_url && "✓"}
+                        </Button>
+                        <Button
+                          className="h-12 bg-green-600 hover:bg-green-700"
                           disabled={!currentPoint.evidencia_url}
                           onClick={() => {
                             setPointStatus(route.id, currentPoint.id, "completado");
-                            toast({ title: "Parada completada" });
+                            toast({ title: "Punto finalizado" });
                           }}
                         >
-                          Completar parada
-                        </button>
-                        {!currentPoint.evidencia_url && (
-                          <p className="text-xs text-warning font-medium">Marque la evidencia para poder completar la parada.</p>
-                        )}
+                          ✓ Finalizar punto
+                        </Button>
                       </>
                     )}
                   </div>
                 </>
               ) : (
-                <p className="text-sm">Todas las paradas están completadas.</p>
+                <p className="text-sm text-slate-300">Todos los puntos completados</p>
               )}
-            </section>
+            </div>
 
-            <button
-              className="irm-btn irm-btn-danger w-full !min-h-[48px]"
+            <Button
+              variant="destructive"
+              className="w-full h-12"
               onClick={() => {
                 finishRoute(route.id);
                 toast({ title: "Ruta finalizada" });
               }}
             >
-              Finalizar ruta
-            </button>
+              🏁 Finalizar ruta
+            </Button>
           </div>
         )}
 
         {route.status === "finalizada" && (
-          <div className="irm-alert irm-alert-ok">
+          <div className="bg-green-500/20 border border-green-500/40 rounded-xl p-6 text-center">
+            <p className="text-2xl mb-2">✓</p>
             <p className="font-semibold">Ruta finalizada</p>
-            <p className="text-sm mt-0.5">
-              {route.points.filter((p) => p.status === "completado").length} de {route.points.length} paradas completadas
+            <p className="text-xs text-slate-300 mt-1">
+              {route.points.filter((p) => p.status === "completado").length} de {route.points.length} puntos
             </p>
           </div>
         )}
 
-        <section className="irm-panel mt-5">
-          <div className="irm-panel-head"><h2 className="irm-panel-title">Plan de paradas</h2><span className="text-sm text-muted-foreground tabular-nums">{route.points.length}</span></div>
-          <ol>
-            {route.points.map((p, idx) => (
-              <li key={p.id} className="flex items-center gap-3 px-4 py-3 border-b border-rule last:border-b-0">
-                <span className="shrink-0 w-7 h-7 flex items-center justify-center border border-foreground text-sm font-semibold tabular-nums" aria-hidden="true">{idx + 1}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{p.nombre}</p>
-                  <p className="text-xs text-muted-foreground">{p.centro_id}</p>
-                </div>
-                <span className={`irm-tag ${POINT[p.status]?.cls ?? "irm-tag-neutral"}`}>{POINT[p.status]?.label ?? p.status}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <div className="mt-6 space-y-2">
+          <p className="text-[11px] uppercase tracking-wider text-slate-400">Puntos de la ruta</p>
+          {route.points.map((p, idx) => (
+            <div
+              key={p.id}
+              className="flex items-center gap-3 bg-white/5 rounded-lg p-2.5 border border-white/5"
+            >
+              <span
+                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
+                  p.status === "completado"
+                    ? "bg-green-600"
+                    : p.status === "en_atencion"
+                    ? "bg-amber-500"
+                    : "bg-slate-600"
+                }`}
+              >
+                {idx + 1}
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium truncate">{p.nombre}</p>
+                <p className="text-[10px] text-slate-400">{p.centro_id}</p>
+              </div>
+              <span className="text-[10px] text-slate-400 capitalize">{p.status.replace("_", " ")}</span>
+            </div>
+          ))}
+        </div>
 
-        <p className="text-center text-xs text-muted-foreground mt-5">Ruta {route.id}{token ? " · acceso por enlace" : ""}</p>
-      </main>
+        <p className="text-center text-[10px] text-slate-500 mt-6">
+          Token: {token || "—"} · Sim. step #{simIndex}
+        </p>
+      </div>
     </div>
   );
 };

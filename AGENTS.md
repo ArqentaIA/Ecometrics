@@ -7,7 +7,7 @@
 - New captures carry a client-generated `id` that is reused on retries and in the offline queue; a `23505` error means "already saved". Why: retries and double clicks must not create duplicate rows.
 - The capture form only creates new operations; drafts are keyed by client + year + month. Confirming or annulling an existing operation is an UPDATE by id.
 - Report hashes are SHA-256 of the canonical text built by `reportCertification.ts` (`canonicalize`, sorted keys at every level), stored in `report_audit_log.contenido_canonico`. A report is inserted only on explicit emission, never on preview.
-- UI uses the design tokens and `irm-*` classes in `src/index.css` (page, panel, band/measure, table, tag, alert, input, btn, seg, tabs); pages start with `<Navigation />` + `<PageHeader />` inside `<main className="irm-page">`. Why: one visual system across modules; the legacy `win-*` names only alias it.
+- UI retains the pre-redesign layouts and `win-*` styling in `src/index.css`; `irm-*` helpers support later data controls without requiring industrial page layouts. Why: presentation can be restored independently of data corrections.
 - Both public links render `PublicGate` + `PublicContent` from `src/components/public/PublicView.tsx` (`mode="full" | "kpis"`). Why: token/PIN validation and formats must not diverge between the two views.
 - Tables that must read on phones add `irm-table-stack` and a `data-label` on every cell. Why: page-level horizontal overflow is not allowed; scroll stays inside tables or maps.
 - `/` is the start route: it shows Login without a session and otherwise redirects to `homePathForRole(role)`; "home" links point to `/`, and the menu follows the work order (capture, records, dashboard, reports). Why: each role must land on its own work screen.
@@ -15,5 +15,5 @@
 - An emitted report is reopened only from its stored `contenido_canonico` via `capturesFromReportContent` (`src/lib/reportBreakdown.ts`), never from live captures and never re-emitted. Why: a reopened report must show what was certified.
 - Report grouping (client → material → month) lives in `src/lib/reportBreakdown.ts` and PDF download in `src/lib/reportPdf.ts`, shared by preparing and reopening. Why: both paths must render the same report.
 - The Dashboard client filter is applied in `useDashboardFilter` to every figure, and year selectors use `yearOptions(fetchYearRange())`. Why: no figure may ignore the chosen client, and years must come from the data.
-- `:root` holds the dark theme tokens; `.irm-light` restores the light tokens for a subtree and wraps logo plates and `ReportView`. Why: logos and printable reports must stay legible on white.
-- Dashboard visuals live in `src/components/dashboard/` (KpiCard, MonthlyTrend, MonthColumns, MaterialRanking), coloured through the `--kpi-*` tokens; each trend shows a single series in its actual unit. Why: indicator identity and magnitude must stay unambiguous across cards and charts.
+- Global tokens retain the pre-redesign light appearance; logo plates and reports remain light. Why: reverting appearance must not hide logos or affect printable documents.
+- Dashboard and public links reuse the original custom chart components while obtaining values from the current capture aggregation hooks. Why: restoring charts must not restore obsolete calculation paths.
