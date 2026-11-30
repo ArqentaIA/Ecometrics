@@ -4,6 +4,7 @@ import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import { aggregate, calculateCaptures, type CalculatedCapture, type CaptureFacts, type Totales } from "@/lib/captureCalc";
 import { fetchCaptures, isGlobalRole as isGlobal } from "@/lib/capturesRepo";
 import { buildMaterialEntries } from "@/lib/materialEntries";
+import { SIN_CLIENTE_ID } from "@/lib/reportBreakdown";
 
 type EnrichedCapture = CalculatedCapture;
 
@@ -12,6 +13,8 @@ export function useDashboardFilter() {
 
   const [dashYear, setDashYear] = useState(new Date().getFullYear());
   const [selectedMonths, setSelectedMonths] = useState<number[] | null>(null);
+  /** null = todos los clientes visibles; SIN_CLIENTE_ID = operaciones sin cliente asignado */
+  const [clienteFilter, setClienteFilter] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(new Date());
 
@@ -116,10 +119,21 @@ export function useDashboardFilter() {
   }, [user, loadDashboardCaptures]);
 
   // Cada operación se calcula con sus valores aplicados (no con el catálogo vigente)
+  // El cliente elegido aplica a todas las cifras del tablero (periodo y año completo)
   const enrichedCaptures: EnrichedCapture[] = useMemo(
-    () => calculateCaptures(rawCaptures.filter(c => c.cantidad > 0)),
-    [rawCaptures]
+    () => calculateCaptures(rawCaptures.filter(c =>
+      c.cantidad > 0 &&
+      (clienteFilter === null || (clienteFilter === SIN_CLIENTE_ID ? c.cliente_id === null : c.cliente_id === clienteFilter))
+    )),
+    [rawCaptures, clienteFilter]
   );
+
+  /** Clientes con operaciones confirmadas en el año (ids; SIN_CLIENTE_ID si hay operaciones sin cliente) */
+  const clienteIds: string[] = useMemo(() => {
+    const set = new Set<string>();
+    rawCaptures.forEach(c => { if (c.cantidad > 0) set.add(c.cliente_id ?? SIN_CLIENTE_ID); });
+    return [...set];
+  }, [rawCaptures]);
 
   const filteredCaptures = useMemo(() => {
     if (!selectedMonths) return enrichedCaptures;
@@ -140,7 +154,7 @@ export function useDashboardFilter() {
   // Summary counters
   const distinctMaterialsCount = useMemo(() =>
     new Set(filteredCaptures.map(c => c.facts.material_code)).size,
-    [enrichedCaptures]
+    [filteredCaptures]
   );
   const totalConfirmedRecords = filteredCaptures.length;
 
@@ -201,6 +215,7 @@ export function useDashboardFilter() {
   return {
     dashYear, setDashYear,
     selectedMonths, toggleMonth, clearSelection, isAllMonths,
+    clienteFilter, setClienteFilter, clienteIds,
     confirmedTotals, yearTotals,
     distinctMaterialsCount, totalConfirmedRecords,
     materialEntries, confirmedEntries,

@@ -43,3 +43,22 @@ export async function fetchCaptures(opts: {
 
 export const isGlobalRole = (role: string | null | undefined): boolean =>
   role === "admin" || role === "administrador" || role === "direccion";
+
+/** Años disponibles en un selector: del primero al último con operaciones, más el actual y el elegido. */
+export function yearOptions(min: number | null, max: number | null, current: number, selected: number): number[] {
+  const lo = Math.min(min ?? current, current, selected);
+  const hi = Math.max(max ?? current, current, selected);
+  return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+}
+
+/** Primer y último año con operaciones visibles para el usuario. */
+export async function fetchYearRange(): Promise<{ min: number | null; max: number | null }> {
+  const one = async (ascending: boolean) => {
+    const { data } = await (supabase.from("material_captures") as any)
+      .select("year").order("year", { ascending }).limit(1);
+    const y = Number(data?.[0]?.year);
+    return Number.isFinite(y) && y > 0 ? y : null;
+  };
+  const [min, max] = await Promise.all([one(true), one(false)]);
+  return { min, max };
+}

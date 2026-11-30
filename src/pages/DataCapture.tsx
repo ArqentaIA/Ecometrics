@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect, Fragment } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import Navigation from "@/components/Navigation";
@@ -171,34 +172,41 @@ const DataCapture = () => {
 
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [confirmandoTodas, setConfirmandoTodas] = useState(false);
+  // Proveedor general: se muestra elegido y se aplica a cada fila en la que se capture cantidad
+  const [provGeneral, setProvGeneral] = useState("");
+  // Resultado del último guardado, con el alcance para consultarlo en Registros
+  const [ultimoGuardado, setUltimoGuardado] = useState<{ n: number; hora: string; enlace: string } | null>(null);
+  // La búsqueda de material vive en la dirección
+  const [params, setParams] = useSearchParams();
+  const buscar = params.get("q") ?? "";
+  const setBuscar = (v: string) =>
+    setParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (v) next.set("q", v); else next.delete("q");
+      return next;
+    }, { replace: true });
 
   // Cambiar de cliente o periodo abre otro alcance: no se arrastran estados de otra operación
   useEffect(() => {
     setCaptureStates({});
     setRowErrors({});
+    setUltimoGuardado(null);
   }, [captureScopeKey]);
-
-  // ── AUDIT CAPA 3: Datos recibidos en UI (DataCapture) ──
-  console.log("AUDIT_UI_INPUT_CAPTURE", {
-    total: materialEntries?.length,
-    materiales: materialEntries?.map(m => ({
-      id: m.material.code,
-      nombre: m.material.name,
-    })),
-  });
 
   const getState = (code: string): CaptureState =>
     captureStates[code] ?? { confirmed: false, pending: false, timestamp: null, feedbackVisible: false };
 
   const handleKgChange = useCallback((code: string, kg: number) => {
     setMaterialKg(code, kg);
+    if (kg > 0 && provGeneral && !proveedorMap[code]) setProveedor(code, provGeneral);
     setCaptureStates(prev => ({
       ...prev,
       [code]: { ...prev[code], confirmed: false, pending: kg > 0, timestamp: prev[code]?.timestamp ?? null, feedbackVisible: false },
     }));
-  }, [setMaterialKg]);
+  }, [setMaterialKg, setProveedor, provGeneral, proveedorMap]);
 
-  const handleConfirm = useCallback(async (code: string) => {
+  /** Guarda una fila como operación nueva. Devuelve true si quedó guardada. */
+  const handleConfirm = useCallback(async (code: string): Promise<boolean> => {
     // Aviso anti-error: precio desproporcionado respecto al catálogo
     const mat = catalog.find(m => m.code === code);
     const precio = costPerKgMap[code] ?? 0;
@@ -214,7 +222,7 @@ const DataCapture = () => {
         `El precio por ${unidad} es mucho mayor al de referencia ($${referencia.toFixed(2)}). ` +
         `¿Deseas continuar de todas formas?`
       );
-      if (!ok) return;
+      if (!ok) return false;
     }
 
     const result = await saveCapture(code);
@@ -222,7 +230,7 @@ const DataCapture = () => {
       // El error se muestra al operador y sus datos permanecen en pantalla para corregirlos
       setRowErrors(prev => ({ ...prev, [code]: result.error as string }));
       toast({ title: "No se guardó la captura", description: result.error, variant: "destructive" });
-      return;
+      return false;
     }
     setRowErrors(prev => { const n = { ...prev }; delete n[code]; return n; });
     const now = new Date();
@@ -236,6 +244,7 @@ const DataCapture = () => {
         [code]: { ...prev[code], feedbackVisible: false },
       }));
     }, 2000);
+    return true;
   }, [saveCapture, catalog, costPerKgMap, materialEntries]);
 
   const formatTimestamp = (d: Date) => {
@@ -266,7 +275,7 @@ const DataCapture = () => {
     if (st.confirmed && !st.pending) return null;
     if (!selectedClienteId) return "Falta seleccionar cliente";
     if (!proveedorMap[code]) return "Falta seleccionar proveedor";
-    if (!puedeConfirmar) return "Su rol no permite confirmar";
+    if (!puedeConfirmar) return "Su rol no permite guardar";
     return null;
   };
 
@@ -285,24 +294,41 @@ const DataCapture = () => {
 
   const confirmarListas = async () => {
     setConfirmandoTodas(true);
+    const enlace = `/registros?${new URLSearchParams({
+      ...(currentYear === new Date().getFullYear() ? {} : { anio: String(currentYear) }),
+      mes: String(currentMonth + 1),
+      ...(selectedClienteId ? { cliente: selectedClienteId } : {}),
+    }).toString()}`;
     try {
-      for (const e of listas) await handleConfirm(e.material.code);
+      let n = 0;
+      for (const e of listas) if (await handleConfirm(e.material.code)) n += 1;
+      if (n > 0) {
+        setUltimoGuardado({
+          n, enlace,
+          hora: new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }),
+        });
+      }
     } finally {
       setConfirmandoTodas(false);
     }
   };
 
+  /** El proveedor general queda elegido y se copia a las filas que ya tienen cantidad */
   const aplicarProveedor = (p: string) => {
+    setProvGeneral(p);
     if (!p) return;
-    materialEntries.forEach(e => {
-      if (!(e.isConfirmed && !permissions.canReopenCapture)) setProveedor(e.material.code, p);
-    });
+    materialEntries.forEach(e => { if (e.kg > 0) setProveedor(e.material.code, p); });
   };
+
+  const texto = buscar.trim().toLowerCase();
+  const visibles = texto
+    ? materialEntries.filter(e => e.material.name.toLowerCase().includes(texto) || e.material.code.toLowerCase().includes(texto))
+    : materialEntries;
 
   const estadoOperacion = borradores.length > 0
     ? { cls: "irm-tag-warn", texto: `Borrador · ${borradores.length} sin guardar` }
     : guardadas > 0
-      ? { cls: "irm-tag-ok", texto: `${guardadas} confirmadas en esta sesión` }
+      ? { cls: "irm-tag-ok", texto: `${guardadas} guardadas en esta sesión` }
       : { cls: "irm-tag-neutral", texto: "Sin capturas en curso" };
 
   const fmt2 = (n: number) => n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -354,16 +380,18 @@ const DataCapture = () => {
                 )}
               </div>
               {!clienteActivo && (
-                <p className="text-xs text-destructive font-medium mt-1.5">Sin cliente seleccionado: no es posible confirmar capturas.</p>
+                <p className="text-xs text-destructive font-medium mt-1.5">Sin cliente seleccionado: no es posible guardar capturas.</p>
               )}
             </div>
             <div>
-              <label className="irm-label" htmlFor="cap-proveedor">Proveedor para todas las filas</label>
-              <select id="cap-proveedor" defaultValue="" onChange={e => { aplicarProveedor(e.target.value); e.target.value = ""; }} className="irm-select w-full">
-                <option value="">Aplicar proveedor…</option>
+              <label className="irm-label" htmlFor="cap-proveedor">Proveedor general</label>
+              <select id="cap-proveedor" value={provGeneral} onChange={e => aplicarProveedor(e.target.value)} className="irm-select w-full">
+                <option value="">— Elegir en cada fila —</option>
                 {PROVEEDORES.map(p => <option key={p} value={p}>{p}</option>)}
               </select>
-              <p className="irm-note mt-1.5">Puede ajustarse por material en la tabla.</p>
+              <p className="irm-note mt-1.5">
+                {provGeneral ? "Se aplica a cada material que capture; puede cambiarlo en una fila." : "Elíjalo una vez para no repetirlo en cada material."}
+              </p>
             </div>
             <div>
               <span className="irm-label">Periodo · {MONTHS[currentMonth]} {currentYear}</span>
@@ -402,10 +430,25 @@ const DataCapture = () => {
               <div className="irm-panel-head">
                 <div>
                   <h2 id="cap-materiales" className="irm-panel-title">Materiales</h2>
-                  <p className="irm-note">{materialEntries.length} materiales · campo vacío = sin dato; 0.00 en precio = cero registrado</p>
+                  <p className="irm-note">
+                    {texto ? `${visibles.length} de ${materialEntries.length} materiales` : `${materialEntries.length} materiales`} · campo vacío = sin dato; 0.00 en precio = cero registrado
+                  </p>
                 </div>
-                <button onClick={clearAll} className="irm-btn irm-btn-secondary irm-btn-sm">Limpiar cantidades</button>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div>
+                    <label className="sr-only" htmlFor="cap-buscar">Buscar material</label>
+                    <input id="cap-buscar" type="search" value={buscar} onChange={e => setBuscar(e.target.value)}
+                      placeholder="Buscar material" className="irm-input !min-h-[34px] w-52 max-w-full" />
+                  </div>
+                  <button onClick={clearAll} className="irm-btn irm-btn-secondary irm-btn-sm">Limpiar cantidades</button>
+                </div>
               </div>
+              {visibles.length === 0 && (
+                <p className="irm-empty">
+                  Ningún material coincide con “{buscar}”.{" "}
+                  <button type="button" className="underline underline-offset-2" onClick={() => setBuscar("")}>Ver todos</button>
+                </p>
+              )}
               <div className="irm-table-wrap">
                 <table className="irm-table irm-table-stack" style={{ minWidth: 1040 }}>
                   <thead>
@@ -418,11 +461,11 @@ const DataCapture = () => {
                       <th className="num">Precio por unidad</th>
                       <th className="num">Importe (MXN)</th>
                       <th>Proveedor</th>
-                      <th>Acción</th>
+                      <th>Estado</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {materialEntries.map(entry => {
+                    {visibles.map(entry => {
                       const code = entry.material.code;
                       const state = getState(code);
                       const ts = state.timestamp ? formatTimestamp(state.timestamp) : null;
@@ -476,7 +519,7 @@ const DataCapture = () => {
                             <td data-label="Proveedor">
                               <select
                                 aria-label={`Proveedor de ${entry.material.name}`}
-                                value={proveedorMap[code] ?? ""}
+                                value={proveedorMap[code] ?? (entry.kg > 0 ? "" : provGeneral)}
                                 onChange={e => setProveedor(code, e.target.value)}
                                 disabled={bloqueada}
                                 className="irm-select !min-h-[34px] text-[13px] w-36"
@@ -488,17 +531,14 @@ const DataCapture = () => {
                             <td data-label="">
                               <div className="flex flex-col items-start gap-1 md:items-start">
                                 {guardada ? (
-                                  <span className="irm-tag irm-tag-ok">Confirmado{ts ? ` · ${ts.time}` : ""}</span>
+                                  <span className="irm-tag irm-tag-ok">Guardada{ts ? ` · ${ts.time}` : ""}</span>
+                                ) : entry.kg > 0 ? (
+                                  motivo
+                                    ? <span className="irm-tag irm-tag-warn">{motivo}</span>
+                                    : <span className="irm-tag irm-tag-neutral">Lista para guardar</span>
                                 ) : (
-                                  <button
-                                    onClick={() => handleConfirm(code)}
-                                    disabled={motivo !== null}
-                                    className={`irm-btn irm-btn-sm ${motivo === null ? "irm-btn-primary" : "irm-btn-secondary"}`}
-                                  >
-                                    Confirmar
-                                  </button>
+                                  <span className="text-xs text-muted-foreground">Sin cantidad</span>
                                 )}
-                                {!guardada && entry.kg > 0 && motivo && <span className="text-xs text-warning font-medium">{motivo}</span>}
                                 {!porPieza && entry.kg > 0 && (
                                   <button
                                     type="button"
@@ -547,7 +587,7 @@ const DataCapture = () => {
             <aside aria-labelledby="cap-revision" className="irm-panel xl:sticky xl:top-14">
               <div className="irm-panel-head">
                 <h2 id="cap-revision" className="irm-panel-title">Revisión</h2>
-                <span className={`irm-tag ${estadoOperacion.cls}`}>{borradores.length > 0 ? "Borrador" : guardadas > 0 ? "Confirmado" : "Vacío"}</span>
+                <span className={`irm-tag ${estadoOperacion.cls}`}>{borradores.length > 0 ? "Borrador" : guardadas > 0 ? "Guardado" : "Vacío"}</span>
               </div>
               <dl className="irm-dl">
                 <div><dt>Cliente</dt><dd className="!font-medium">{clienteActivo?.nombre ?? "—"}</dd></div>
@@ -565,33 +605,54 @@ const DataCapture = () => {
                 </div>
               </dl>
               <div className="px-4 py-3 border-t border-border">
-                <p className="irm-label">Requisitos para confirmar</p>
+                <p className="irm-label">Requisitos para guardar</p>
                 <ul className="space-y-1.5 text-sm">
                   {req(!!selectedClienteId, "Cliente seleccionado")}
                   {req(borradores.length > 0, "Al menos una cantidad capturada")}
                   {req(borradores.length > 0 && rev.sinProveedor === 0, rev.sinProveedor > 0 ? `Proveedor en cada fila (faltan ${rev.sinProveedor})` : "Proveedor en cada fila")}
-                  {req(puedeConfirmar, puedeConfirmar ? `Rol con permiso (${roleLabel})` : `Su rol (${roleLabel}) no permite confirmar`)}
+                  {req(puedeConfirmar, puedeConfirmar ? `Rol con permiso (${roleLabel})` : `Su rol (${roleLabel}) no permite guardar`)}
                 </ul>
               </div>
-              <div className="px-4 py-3 border-t border-border">
-                <button
-                  onClick={confirmarListas}
-                  disabled={listas.length === 0 || confirmandoTodas}
-                  className="irm-btn irm-btn-primary w-full"
-                >
-                  {confirmandoTodas ? "Guardando…" : listas.length > 0 ? `Confirmar ${listas.length} ${listas.length === 1 ? "captura" : "capturas"}` : "Confirmar capturas"}
-                </button>
-                <p className="irm-note mt-2" role="status">
-                  {listas.length === 0
-                    ? borradores.length === 0
-                      ? "Capture al menos una cantidad para habilitar la confirmación."
-                      : "Complete los requisitos pendientes para habilitar la confirmación."
-                    : listas.length < borradores.length
-                      ? `${borradores.length - listas.length} filas se quedarán en pantalla hasta completar sus requisitos.`
-                      : "Cada fila se guarda como una operación nueva del periodo."}
-                </p>
-              </div>
             </aside>
+
+            {/* Acción única, siempre a la vista */}
+            <div className="xl:col-span-2 sticky bottom-0 z-40 bg-card border border-border border-t-2 border-t-primary px-4 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <div className="text-sm min-w-0" role="status">
+                {borradores.length > 0 ? (
+                  <>
+                    <p className="font-semibold tabular-nums">
+                      {borradores.length} {borradores.length === 1 ? "fila" : "filas"} sin guardar
+                      {rev.bruto > 0 && ` · ${fmt2(rev.bruto)} kg`}
+                      {rev.piezas > 0 && ` · ${rev.piezas.toLocaleString("es-MX")} pza`}
+                      {` · $${fmt2(rev.importe)} MXN`}
+                    </p>
+                    <p className={listas.length < borradores.length ? "text-warning font-medium" : "text-muted-foreground"}>
+                      {listas.length === borradores.length
+                        ? `${clienteActivo?.nombre ?? ""} · ${MONTHS[currentMonth]} ${currentYear}. Cada fila se guarda como una operación nueva.`
+                        : !selectedClienteId
+                          ? "Falta seleccionar el cliente."
+                          : !puedeConfirmar
+                            ? `Su rol (${roleLabel}) no permite guardar capturas.`
+                            : `Falta proveedor en ${rev.sinProveedor} ${rev.sinProveedor === 1 ? "fila" : "filas"}; esas se quedarán en pantalla.`}
+                    </p>
+                  </>
+                ) : ultimoGuardado ? (
+                  <p>
+                    <span className="font-semibold">{ultimoGuardado.n} {ultimoGuardado.n === 1 ? "captura guardada" : "capturas guardadas"} a las {ultimoGuardado.hora}.</span>{" "}
+                    <Link to={ultimoGuardado.enlace} className="underline underline-offset-2 font-medium text-primary">Ver en Registros</Link>
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground">Capture al menos una cantidad para poder guardar.</p>
+                )}
+              </div>
+              <button
+                onClick={confirmarListas}
+                disabled={listas.length === 0 || confirmandoTodas}
+                className="irm-btn irm-btn-primary !min-h-[44px] px-6"
+              >
+                {confirmandoTodas ? "Guardando…" : listas.length > 0 ? `Guardar captura (${listas.length})` : "Guardar captura"}
+              </button>
+            </div>
           </div>
         ) : (
           <ExcelUploadProcessor clienteNombre={clienteActivo?.nombre ?? null} />

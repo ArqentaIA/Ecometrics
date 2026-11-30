@@ -9,6 +9,8 @@ import ShareModal from "@/components/ShareModal";
 import { formatKPI, esPorPieza } from "@/lib/calculationEngine";
 import { kgToTon } from "@/lib/captureCalc";
 import { canExportRole } from "@/hooks/useUserRole";
+import { useClientes } from "@/hooks/useClientes";
+import { SIN_CLIENTE_ID, SIN_CLIENTE_LABEL } from "@/lib/reportBreakdown";
 import {
   generateFolio, generateDatasetId, certifyContent, HASH_VERSION,
   deriveSignature, buildCanonicalDataset,
@@ -24,6 +26,7 @@ const Dashboard = () => {
   const {
     dashYear, setDashYear,
     selectedMonths, toggleMonth, clearSelection, isAllMonths,
+    clienteFilter, setClienteFilter, clienteIds,
     confirmedTotals: totals, yearTotals,
     distinctMaterialsCount, totalConfirmedRecords,
     materialEntries, confirmedEntries, monthlyEconomic, allMonthsEconomic,
@@ -49,6 +52,16 @@ const Dashboard = () => {
 
   const { user, userRole } = useEcoMetrics();
   const canExport = canExportRole(userRole);
+  const [soloMovimiento, setSoloMovimiento] = useState(false);
+  const { clientes } = useClientes(!!user);
+  const nombreCliente = useCallback(
+    (id: string) => (id === SIN_CLIENTE_ID ? SIN_CLIENTE_LABEL : clientes.find(c => c.id === id)?.nombre ?? "Cliente no visible"),
+    [clientes]
+  );
+  const clienteOptions = useMemo(
+    () => clienteIds.map(id => ({ id, nombre: nombreCliente(id) })).sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    [clienteIds, nombreCliente]
+  );
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -62,7 +75,7 @@ const Dashboard = () => {
   );
 
   const sortedEntries = useMemo(() => {
-    const entries = [...materialEntries];
+    const entries = soloMovimiento ? materialEntries.filter(e => e.kg > 0) : [...materialEntries];
     if (!sortCol) return entries;
     return entries.sort((a, b) => {
       let va: number, vb: number;
@@ -76,7 +89,7 @@ const Dashboard = () => {
       else { va = 0; vb = 0; }
       return sortDir === "asc" ? va - vb : vb - va;
     });
-  }, [materialEntries, sortCol, sortDir]);
+  }, [materialEntries, sortCol, sortDir, soloMovimiento]);
 
   const toggleSort = (col: string) => {
     if (sortCol === col) setSortDir(d => d === "asc" ? "desc" : "asc");
@@ -102,6 +115,7 @@ const Dashboard = () => {
       const parametros = {
         year: dashYear,
         months: selectedMonths ?? "all",
+        filtro_cliente: clienteFilter ?? "todos",
         estado: "confirmadas",
       };
 
@@ -182,7 +196,7 @@ const Dashboard = () => {
     } finally {
       setExporting(false);
     }
-  }, [confirmedEntries, confirmedCaptures, totals, dashYear, selectedMonths, user]);
+  }, [confirmedEntries, confirmedCaptures, totals, dashYear, selectedMonths, clienteFilter, user]);
 
   // Period label for display
   const periodLabel = isAllMonths
@@ -287,6 +301,7 @@ const Dashboard = () => {
                   <button type="button" onClick={() => setDashYear(dashYear + 1)} aria-label="Año siguiente">+</button>
                 </div>
                 <div className="irm-seg" role="group" aria-label="Meses del periodo">
+                  <button type="button" aria-pressed={isAllMonths} onClick={clearSelection}>Año completo</button>
                   {MONTHS.map((m, i) => {
                     const monthNum = i + 1;
                     const isActive = !isAllMonths && (selectedMonths?.includes(monthNum) ?? false);
@@ -295,18 +310,28 @@ const Dashboard = () => {
                     );
                   })}
                 </div>
-                {!isAllMonths && (
-                  <button type="button" onClick={clearSelection} className="irm-btn irm-btn-ghost irm-btn-sm">Ver año completo</button>
-                )}
               </div>
               <p className="irm-note mt-1.5">
-                {isAllMonths ? "Sin meses seleccionados: se muestra el año completo." : "Seleccione uno o varios meses."}
+                {isAllMonths ? "Se muestra el año completo. Elija uno o varios meses para acotar." : "Puede sumar más meses o volver a «Año completo»."}
               </p>
             </div>
             <div>
-              <span className="irm-label">Cliente</span>
-              <p className="text-sm font-medium">Todos los clientes visibles para su usuario</p>
-              <p className="irm-note mt-0.5">El desglose por cliente está disponible al preparar un reporte.</p>
+              <label className="irm-label" htmlFor="dash-cliente">Cliente</label>
+              <select
+                id="dash-cliente"
+                value={clienteFilter ?? ""}
+                onChange={e => setClienteFilter(e.target.value || null)}
+                className="irm-select w-full max-w-[320px]"
+              >
+                <option value="">Todos los clientes visibles</option>
+                {clienteOptions.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                {clienteFilter && !clienteOptions.some(c => c.id === clienteFilter) && (
+                  <option value={clienteFilter}>{nombreCliente(clienteFilter)}</option>
+                )}
+              </select>
+              <p className="irm-note mt-1.5">
+                {clienteFilter ? "Todas las cifras de esta pantalla corresponden a este cliente." : "Elija un cliente para ver solo sus cifras."}
+              </p>
             </div>
             <div>
               <span className="irm-label">Alcance</span>
@@ -360,14 +385,23 @@ const Dashboard = () => {
             <div className="irm-panel-head">
               <div>
                 <h2 id="detalle-material" className="irm-panel-title">Detalle por material</h2>
-                <p className="irm-note">{periodLabel} · capturas confirmadas · valores ambientales estimados</p>
+                <p className="irm-note">{periodLabel}{clienteFilter ? ` · ${nombreCliente(clienteFilter)}` : ""} · capturas confirmadas · valores ambientales estimados</p>
               </div>
-              {canExport && (
-                <button onClick={exportCSV} disabled={exporting} className="irm-btn irm-btn-secondary irm-btn-sm">
-                  {exporting ? "Exportando…" : "Exportar CSV"}
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 text-sm min-h-[32px] cursor-pointer">
+                  <input type="checkbox" checked={soloMovimiento} onChange={e => setSoloMovimiento(e.target.checked)} />
+                  Solo con movimiento
+                </label>
+                {canExport && (
+                  <button onClick={exportCSV} disabled={exporting} className="irm-btn irm-btn-secondary irm-btn-sm">
+                    {exporting ? "Exportando…" : "Exportar CSV"}
+                  </button>
+                )}
+              </div>
             </div>
+            {sortedEntries.length === 0 ? (
+              <p className="irm-empty">Sin materiales con movimiento en {periodLabel}{clienteFilter ? ` para ${nombreCliente(clienteFilter)}` : ""}.</p>
+            ) : (
             <div className="irm-table-wrap">
               <table className="irm-table" style={{ minWidth: 980 }}>
                 <thead>
@@ -455,6 +489,7 @@ const Dashboard = () => {
                 </tfoot>
               </table>
             </div>
+            )}
           </section>
 
           {/* Columna secundaria */}
@@ -579,6 +614,7 @@ const Dashboard = () => {
           selectedMonths={selectedMonths}
           totals={totals}
           confirmedEntries={confirmedEntries}
+          initialClienteId={clienteFilter}
         />
       )}
       {shareOpen && <ShareModal onClose={() => setShareOpen(false)} />}

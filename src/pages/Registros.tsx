@@ -1,5 +1,7 @@
 import { useEffect, useState, useMemo, useCallback, Fragment } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { fetchYearRange, yearOptions } from "@/lib/capturesRepo";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import {
   useRegistrosStore, estadoDe, totalesConfirmados, idsPosiblesDuplicados,
@@ -15,10 +17,11 @@ import { formatKPI } from "@/lib/calculationEngine";
 const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
 const ESTADOS: { value: EstadoRegistro; label: string }[] = [
-  { value: "confirmado", label: "Confirmados" },
-  { value: "pendiente", label: "Pendientes de confirmar" },
-  { value: "anulado", label: "Anulados" },
+  { value: "confirmado", label: "Confirmadas" },
+  { value: "pendiente", label: "Pendientes" },
+  { value: "anulado", label: "Anuladas" },
 ];
+const SIN_CLIENTE = "sin";
 
 const POR_PAGINA = 25;
 
@@ -29,9 +32,13 @@ const Registros = () => {
     cargarRegistros, anularRegistro, recuperarRegistro, confirmarRegistro,
   } = useRegistrosStore();
 
-  const [dashYear, setDashYear] = useState(new Date().getFullYear());
-  // Búsqueda, filtros y página viven en la dirección para poder compartir la consulta
+  // Búsqueda, filtros, año y página viven en la dirección para poder compartir la consulta
   const [params, setParams] = useSearchParams();
+  const anioActual = new Date().getFullYear();
+  const dashYear = Number(params.get("anio")) || anioActual;
+  const cliente = params.get("cliente") ?? "";
+  const { data: yearRange } = useQuery({ queryKey: ["capture-year-range"], queryFn: fetchYearRange, enabled: !!user });
+  const years = yearOptions(yearRange?.min ?? null, yearRange?.max ?? null, anioActual, dashYear);
   const estadoParam = params.get("estado");
   const estado: EstadoRegistro = estadoParam === "pendiente" || estadoParam === "anulado" ? estadoParam : "confirmado";
   const q = params.get("q") ?? "";
@@ -62,17 +69,32 @@ const Registros = () => {
 
   // Total del periodo: todas las operaciones confirmadas del año, sin importar cuántas filas se muestren
   const kpis = useMemo(() => totalesConfirmados(operaciones), [operaciones]);
-  const encontrados = useMemo(() => {
+  // Coincidencias con búsqueda, mes y cliente, en cualquier estado: de aquí salen los conteos de las pestañas
+  const coincidentes = useMemo(() => {
     const texto = q.trim().toLowerCase();
     return operaciones.filter(o => {
       const f = o.facts;
-      if (estadoDe(f) !== estado) return false;
       if (mes && f.month !== Number(mes)) return false;
+      if (cliente && (cliente === SIN_CLIENTE ? f.cliente_id !== null : f.cliente_id !== cliente)) return false;
       if (!texto) return true;
       return [f.folio, f.material_name, f.material_code, f.proveedor, nombreCliente(f.cliente_id)]
         .some(v => (v ?? "").toLowerCase().includes(texto));
     });
-  }, [operaciones, estado, mes, q, nombreCliente]);
+  }, [operaciones, mes, cliente, q, nombreCliente]);
+  const conteo = useMemo(() => {
+    const c: Record<EstadoRegistro, number> = { confirmado: 0, pendiente: 0, anulado: 0 };
+    coincidentes.forEach(o => { c[estadoDe(o.facts)] += 1; });
+    return c;
+  }, [coincidentes]);
+  const encontrados = useMemo(() => coincidentes.filter(o => estadoDe(o.facts) === estado), [coincidentes, estado]);
+  // Clientes con operaciones en el año consultado
+  const clientesDelAnio = useMemo(() => {
+    const ids = new Set<string>();
+    let sinCliente = false;
+    operaciones.forEach(o => { if (o.facts.cliente_id) ids.add(o.facts.cliente_id); else sinCliente = true; });
+    const lista = [...ids].map(id => ({ id, nombre: nombreCliente(id) })).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    return { lista, sinCliente };
+  }, [operaciones, nombreCliente]);
   const paginas = Math.max(1, Math.ceil(encontrados.length / POR_PAGINA));
   const pagina = Math.min(paginas, Math.max(1, Number(params.get("p")) || 1));
   const desde = (pagina - 1) * POR_PAGINA;
@@ -95,7 +117,7 @@ const Registros = () => {
 
   const handleAnular = useCallback((id: string) => {
     if (!window.confirm("¿Anular esta operación? Se conserva con su folio y datos originales, y puede recuperarse.")) return;
-    run(id, () => anularRegistro(id), "Operación anulada", "Sigue disponible en la vista Anulados.");
+    run(id, () => anularRegistro(id), "Operación anulada", "Sigue disponible en la pestaña Anuladas.");
   }, [anularRegistro, run]);
 
   const handleRestore = useCallback(async () => {
@@ -196,6 +218,15 @@ const Registros = () => {
           </div>
         )}
 
+        <div className="irm-tabs mb-4" role="tablist" aria-label="Estado de las operaciones">
+          {ESTADOS.map(o => (
+            <button key={o.value} type="button" role="tab" aria-selected={estado === o.value}
+              onClick={() => setParam("estado", o.value === "confirmado" ? "" : o.value)}>
+              {o.label} <span className="tabular-nums font-normal">({loaded ? conteo[o.value].toLocaleString("es-MX") : "—"})</span>
+            </button>
+          ))}
+        </div>
+
         <section aria-labelledby="reg-tabla" className="irm-panel">
           <div className="irm-panel-head !items-end">
             <h2 id="reg-tabla" className="sr-only">Consulta de operaciones</h2>
@@ -206,9 +237,14 @@ const Registros = () => {
                   placeholder="Folio, material, cliente o proveedor" className="irm-input w-64 max-w-full" />
               </div>
               <div>
-                <label className="irm-label" htmlFor="reg-estado">Estado</label>
-                <select id="reg-estado" value={estado} onChange={e => setParam("estado", e.target.value)} className="irm-select">
-                  {ESTADOS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                <label className="irm-label" htmlFor="reg-cliente">Cliente</label>
+                <select id="reg-cliente" value={cliente} onChange={e => setParam("cliente", e.target.value)} className="irm-select max-w-[220px]">
+                  <option value="">Todos</option>
+                  {clientesDelAnio.lista.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                  {clientesDelAnio.sinCliente && <option value={SIN_CLIENTE}>Sin cliente asignado</option>}
+                  {cliente && cliente !== SIN_CLIENTE && !clientesDelAnio.lista.some(c => c.id === cliente) && (
+                    <option value={cliente}>{nombreCliente(cliente)}</option>
+                  )}
                 </select>
               </div>
               <div>
@@ -220,8 +256,8 @@ const Registros = () => {
               </div>
               <div>
                 <label className="irm-label" htmlFor="reg-anio">Año</label>
-                <select id="reg-anio" value={dashYear} onChange={e => setDashYear(Number(e.target.value))} className="irm-select">
-                  {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
+                <select id="reg-anio" value={dashYear} onChange={e => setParam("anio", Number(e.target.value) === anioActual ? "" : e.target.value)} className="irm-select">
+                  {years.map(y => <option key={y} value={y}>{y}</option>)}
                 </select>
               </div>
             </div>
@@ -236,7 +272,8 @@ const Registros = () => {
             <p className="irm-empty">No hay datos que mostrar.</p>
           ) : registros.length === 0 ? (
             <p className="irm-empty">
-              Sin operaciones en estado “{estadoTag[estado].label.toLowerCase()}” en {dashYear}{mes ? ` · ${MONTHS[Number(mes) - 1]}` : ""}{q ? ` que coincidan con “${q}”` : ""}.
+              Sin operaciones en estado “{estadoTag[estado].label.toLowerCase()}” en {dashYear}{mes ? ` · ${MONTHS[Number(mes) - 1]}` : ""}{cliente ? ` · ${cliente === SIN_CLIENTE ? "sin cliente asignado" : nombreCliente(cliente)}` : ""}{q ? ` que coincidan con “${q}”` : ""}.
+              {(conteo.confirmado + conteo.pendiente + conteo.anulado) > 0 && " Hay operaciones en otra pestaña."}
             </p>
           ) : (
             <div className="irm-table-wrap">

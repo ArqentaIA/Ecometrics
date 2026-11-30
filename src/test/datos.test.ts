@@ -7,6 +7,9 @@ import { buildCaptureSnapshot, calculateIndicators, resolveDraftPrice, type Cata
 import { buildCanonicalDataset, buildReportContent, canonicalize, certifyContent } from "@/lib/reportCertification";
 import { buildImportPreview, resolveImportPrice } from "@/lib/importPreview";
 import { estadoDe, totalesConfirmados } from "@/stores/useRegistrosStore";
+import { homePathForRole } from "@/hooks/useUserRole";
+import { yearOptions } from "@/lib/capturesRepo";
+import { capturesFromReportContent } from "@/lib/reportBreakdown";
 
 const fact = (over: Partial<CaptureFacts> = {}): CaptureFacts => ({
   id: "op-1", user_id: "u1", cliente_id: "c1", material_code: "A. MUERTO", material_name: "Archivo muerto", family: "papel",
@@ -224,5 +227,40 @@ describe("importación: vista previa", () => {
     expect(p.aceptadas.map(r => r.posibleRepeticion)).toEqual([false, true, true]);
     expect(p.aceptadas[0].importe).toBe(500);
     expect(p.aceptadas[0].unidad).toBe("kg");
+  });
+});
+
+describe("flujos: inicio por rol, años y reapertura de reportes", () => {
+  it("el operador entra a Captura; administración y dirección, al Dashboard", () => {
+    expect(homePathForRole("operador")).toBe("/capture");
+    expect(homePathForRole("user")).toBe("/capture");
+    expect(homePathForRole("administrador")).toBe("/dashboard");
+    expect(homePathForRole("direccion")).toBe("/dashboard");
+    expect(homePathForRole("supervisor")).toBe("/dashboard");
+  });
+
+  it("los años del selector cubren los datos, el año actual y el elegido", () => {
+    expect(yearOptions(2025, 2026, 2026, 2026)).toEqual([2025, 2026]);
+    expect(yearOptions(null, null, 2026, 2026)).toEqual([2026]);
+    expect(yearOptions(2025, 2026, 2027, 2024)).toEqual([2024, 2025, 2026, 2027]);
+  });
+
+  it("un reporte emitido se reabre con las mismas cifras por operación", () => {
+    const originales = calculateCaptures([fact(), pilas(), fact({ id: "op-3", cliente_id: null, precio: null, month: 9 })]);
+    const contenido = buildReportContent({
+      folio: "ECM-X", tipoReporte: "reporte_visual", parametros: { year: 2026 },
+      datasetRows: buildCanonicalDataset(originales), totales: { ...aggregate(originales) }, timestamp: "2026-10-05T10:00:00Z",
+    });
+    const reabiertas = capturesFromReportContent(contenido);
+    expect(reabiertas).toHaveLength(3);
+    const a = aggregate(originales), b = aggregate(reabiertas);
+    expect(b.kgBrutos).toBe(a.kgBrutos);
+    expect(b.piezas).toBe(a.piezas);
+    expect(b.kgNetos).toBe(a.kgNetos);
+    expect(b.economicImpact).toBe(a.economicImpact);
+    expect(b.co2).toBe(a.co2);
+    expect(b.arboles).toBe(a.arboles);
+    expect(b.preciosPendientes).toBe(a.preciosPendientes);
+    expect(reabiertas.find(c => c.facts.id === "op-3")?.facts.cliente_id).toBeNull();
   });
 });

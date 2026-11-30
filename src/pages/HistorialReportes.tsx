@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import Navigation from "@/components/Navigation";
 import PageHeader from "@/components/PageHeader";
 import { toast } from "@/hooks/use-toast";
+import ReportModal from "@/components/ReportModal";
+import ReportReopenModal from "@/components/ReportReopenModal";
+import { canExportRole } from "@/hooks/useUserRole";
 
 interface ReporteRow {
   id: string;
@@ -14,10 +17,23 @@ interface ReporteRow {
   fecha_generacion: string;
   total_registros: number;
   parametros_json: any;
+  hash_version: number | null;
 }
 
 const HistorialReportes = () => {
-  const { user } = useEcoMetrics();
+  const { user, userRole } = useEcoMetrics();
+  const canExport = canExportRole(userRole);
+  const [preparing, setPreparing] = useState(false);
+  const [reload, setReload] = useState(0);
+  // El reporte abierto vive en la dirección para poder compartir el enlace
+  const [params, setParams] = useSearchParams();
+  const abierto = params.get("abrir");
+  const setAbierto = (folio: string | null) =>
+    setParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (folio) next.set("abrir", folio); else next.delete("abrir");
+      return next;
+    }, { replace: true });
   const [rows, setRows] = useState<ReporteRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +47,7 @@ const HistorialReportes = () => {
       setError(null);
       const { data, error } = await supabase
         .from("report_audit_log")
-        .select("id, folio, hash_sha256, tipo_reporte, fecha_generacion, total_registros, parametros_json")
+        .select("id, folio, hash_sha256, tipo_reporte, fecha_generacion, total_registros, parametros_json, hash_version")
         .order("fecha_generacion", { ascending: false })
         .limit(100);
       if (cancel) return;
@@ -40,15 +56,19 @@ const HistorialReportes = () => {
       setLoading(false);
     })();
     return () => { cancel = true; };
-  }, [user]);
+  }, [user, reload]);
+
+  const destinatario = (p: any): string =>
+    p?.destinatario?.empresa || p?.recipient?.company || p?.cliente || "—";
+  /** Solo los reportes visuales que guardaron su contenido pueden abrirse de nuevo */
+  const sePuedeAbrir = (r: ReporteRow) => r.tipo_reporte === "reporte_visual" && (r.hash_version ?? 1) >= 2;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter(r =>
       r.folio.toLowerCase().includes(q) ||
-      (r.parametros_json?.recipient?.company ?? "").toLowerCase().includes(q) ||
-      (r.parametros_json?.cliente ?? "").toLowerCase().includes(q)
+      destinatario(r.parametros_json).toLowerCase().includes(q)
     );
   }, [rows, search]);
 
@@ -57,8 +77,6 @@ const HistorialReportes = () => {
     return d.toLocaleString("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   };
 
-  const destinatario = (p: any) =>
-    p?.recipient?.company || p?.cliente || "—";
 
   const copiar = async (text: string, label: string) => {
     await navigator.clipboard.writeText(text);
@@ -90,9 +108,11 @@ const HistorialReportes = () => {
           module="Reportes"
           title="Historial de reportes emitidos"
           context="Últimos 100 reportes emitidos con folio y huella SHA-256. Las vistas previas no se registran."
-          actions={
-            <Link to="/dashboard" className="irm-btn irm-btn-primary">Preparar reporte en Dashboard</Link>
-          }
+          actions={canExport ? (
+            <button type="button" onClick={() => setPreparing(true)} className="irm-btn irm-btn-primary">Preparar reporte</button>
+          ) : (
+            <span className="text-xs text-muted-foreground max-w-[240px]">Preparar y abrir reportes: disponible para Administrador y Dirección.</span>
+          )}
         />
 
         <ol className="irm-panel grid sm:grid-cols-2 lg:grid-cols-4 mb-4 text-sm" aria-label="Etapas de un reporte">
@@ -168,6 +188,9 @@ const HistorialReportes = () => {
                       </td>
                       <td data-label="">
                         <div className="flex flex-wrap gap-1.5">
+                          {canExport && sePuedeAbrir(r) && (
+                            <button className="irm-btn irm-btn-primary irm-btn-sm" onClick={() => setAbierto(r.folio)}>Abrir</button>
+                          )}
                           <button className="irm-btn irm-btn-ghost irm-btn-sm" onClick={() => copiar(r.folio, "Folio")}>Copiar folio</button>
                           <Link className="irm-btn irm-btn-secondary irm-btn-sm" to={`/verificar?folio=${encodeURIComponent(r.folio)}`}>Verificar</Link>
                         </div>
@@ -180,6 +203,16 @@ const HistorialReportes = () => {
           )}
         </section>
       </main>
+
+      {preparing && canExport && (
+        <ReportModal
+          onClose={() => { setPreparing(false); setReload(n => n + 1); }}
+          periodLabel={`Acumulado ${new Date().getFullYear()}`}
+          dashYear={new Date().getFullYear()}
+          selectedMonths={null}
+        />
+      )}
+      {abierto && canExport && <ReportReopenModal folio={abierto} onClose={() => setAbierto(null)} />}
     </div>
   );
 };

@@ -23,6 +23,10 @@ export interface RolePermissions {
 export const canExportRole = (role: string | null | undefined): boolean =>
   role === "administrador" || role === "admin" || role === "direccion";
 
+/** Pantalla de inicio según el rol: quien captura empieza en Captura; el resto, en el Dashboard. */
+export const homePathForRole = (role: string | null | undefined): string =>
+  role === "operador" || role === "user" ? "/capture" : "/dashboard";
+
 const ROLE_PERMISSIONS: Record<string, RolePermissions> = {
   operador: {
     canEditKg: true,

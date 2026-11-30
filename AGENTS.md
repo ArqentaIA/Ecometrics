@@ -10,3 +10,8 @@
 - UI uses the design tokens and `irm-*` classes in `src/index.css` (page, panel, band/measure, table, tag, alert, input, btn, seg, tabs); pages start with `<Navigation />` + `<PageHeader />` inside `<main className="irm-page">`. Why: one visual system across modules; the legacy `win-*` names only alias it.
 - Both public links render `PublicGate` + `PublicContent` from `src/components/public/PublicView.tsx` (`mode="full" | "kpis"`). Why: token/PIN validation and formats must not diverge between the two views.
 - Tables that must read on phones add `irm-table-stack` and a `data-label` on every cell. Why: page-level horizontal overflow is not allowed; scroll stays inside tables or maps.
+- `/` is the start route: it shows Login without a session and otherwise redirects to `homePathForRole(role)`; "home" links point to `/`, and the menu follows the work order (capture, records, dashboard, reports). Why: each role must land on its own work screen.
+- Capture has one save action (the sticky bar button) that saves every ready row; rows only show their status. Why: two save paths confused users.
+- An emitted report is reopened only from its stored `contenido_canonico` via `capturesFromReportContent` (`src/lib/reportBreakdown.ts`), never from live captures and never re-emitted. Why: a reopened report must show what was certified.
+- Report grouping (client → material → month) lives in `src/lib/reportBreakdown.ts` and PDF download in `src/lib/reportPdf.ts`, shared by preparing and reopening. Why: both paths must render the same report.
+- The Dashboard client filter is applied in `useDashboardFilter` to every figure, and year selectors use `yearOptions(fetchYearRange())`. Why: no figure may ignore the chosen client, and years must come from the data.

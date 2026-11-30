@@ -1,26 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
-import { type CatalogMaterial, type CalculatedKPIs } from "@/lib/calculationEngine";
-import { calculateCaptures, type CalculatedCapture, type CaptureFacts } from "@/lib/captureCalc";
+import { type CatalogMaterial } from "@/lib/calculationEngine";
+import { calculateCaptures, type CaptureFacts } from "@/lib/captureCalc";
 import { fetchCaptures, isGlobalRole as isGlobal } from "@/lib/capturesRepo";
-import { materialFromCapture } from "@/lib/materialEntries";
+import { toBreakdownRows, type BreakdownRow } from "@/lib/reportBreakdown";
 
-export const SIN_CLIENTE_ID = "__SIN_CLIENTE__";
-export const SIN_CLIENTE_LABEL = "Sin cliente asignado";
-
-export interface BreakdownRow {
-  clienteId: string;
-  clienteNombre: string;
-  materialCode: string;
-  materialName: string;
-  material: CatalogMaterial;
-  month: number;
-  /** Cantidad en la unidad del material */
-  kgBrutos: number;
-  kpis: CalculatedKPIs;
-  capture: CalculatedCapture;
-}
+export { SIN_CLIENTE_ID, SIN_CLIENTE_LABEL, type BreakdownRow } from "@/lib/reportBreakdown";
 
 /**
  * Carga TODAS las capturas confirmadas del año (mismo alcance que Dashboard y
@@ -71,34 +57,10 @@ export function useReportBreakdown(year: number, enabled: boolean) {
     return map;
   }, [catalog]);
 
-  const rows: BreakdownRow[] = useMemo(() => {
-    return calculateCaptures(raw.filter(f => f.cantidad > 0)).map(capture => {
-      const { facts: f, calc: c } = capture;
-      const base = catalogMap[f.material_code];
-      const material: CatalogMaterial = base ? { ...base, unidad: f.unidad } : materialFromCapture(capture);
-      const kpis: CalculatedKPIs = {
-        kg_netos: c.kgNetos,
-        yield_applied: f.yield_applied ?? 0,
-        arboles: c.arboles, co2: c.co2, energia: c.energia, agua: c.agua,
-        uses_arboles: f.uses_arboles, uses_co2: f.uses_co2, uses_energia: f.uses_energia, uses_agua: f.uses_agua,
-        factor_arboles: f.factor_arboles, factor_co2: f.factor_co2, factor_energia: f.factor_energia, factor_agua: f.factor_agua,
-        factor_version: f.factor_version,
-        economic_impact: c.valorEconomico,
-        impacto_valido: !f.impacto_pendiente,
-      };
-      return {
-        clienteId: f.cliente_id ?? SIN_CLIENTE_ID,
-        clienteNombre: f.cliente_id ? (clienteNames[f.cliente_id] ?? "Cliente") : SIN_CLIENTE_LABEL,
-        materialCode: f.material_code,
-        materialName: material.name,
-        material,
-        month: f.month,
-        kgBrutos: f.cantidad,
-        kpis,
-        capture,
-      };
-    });
-  }, [raw, catalogMap, clienteNames]);
+  const rows: BreakdownRow[] = useMemo(
+    () => toBreakdownRows(calculateCaptures(raw.filter(f => f.cantidad > 0)), catalogMap, clienteNames),
+    [raw, catalogMap, clienteNames]
+  );
 
   return { rows, loading, loaded, error, reload: load };
 }

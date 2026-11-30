@@ -22,7 +22,7 @@ const Login = () => {
       setError(result.error);
       setLoading(false);
     } else {
-      navigate("/dashboard");
+      navigate("/");
     }
   };
 

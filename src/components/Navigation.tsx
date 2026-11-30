@@ -17,10 +17,11 @@ const Navigation = (_props: NavigationProps) => {
 
   const isAdmin = user?.email && (roleLabel === "Administrador" || roleLabel === "Admin" || roleLabel === "Dirección");
 
+  // El menú sigue el orden del trabajo: capturar, revisar, consultar, reportar
   const links = [
-    { to: "/dashboard", label: "Dashboard" },
     { to: "/capture", label: "Captura" },
     { to: "/registros", label: "Registros" },
+    { to: "/dashboard", label: "Dashboard" },
     { to: "/reportes", label: "Reportes" },
     { to: "/tracking-dashboard", label: "Tracking" },
     ...(isAdmin ? [{ to: "/admin/tokens", label: "Tokens" }] : []),
@@ -36,7 +37,7 @@ const Navigation = (_props: NavigationProps) => {
       {/* Cabecera compacta: marca y cuenta */}
       <div className="bg-card border-b border-border no-print">
         <div className="irm-page !pb-0 h-[76px] flex items-center justify-between gap-3">
-          <Link to="/dashboard" className="flex items-center gap-3 min-w-0" aria-label="IRM Circular Intelligence, ir al Dashboard">
+          <Link to="/" className="flex items-center gap-3 min-w-0" aria-label="IRM Circular Intelligence, ir al inicio">
             <img src={logoIRM} alt="IRM Circular Intelligence" className="h-12 sm:h-16 w-auto object-contain shrink-0" />
             <span className="hidden lg:block pl-3 border-l border-border text-[13px] font-medium text-muted-foreground leading-tight">
               Circular Intelligence

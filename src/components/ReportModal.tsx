@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useMemo } from "react";
+import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import {
@@ -7,14 +7,15 @@ import {
 } from "@/lib/reportCertification";
 import { aggregate } from "@/lib/captureCalc";
 import { buildMaterialEntries } from "@/lib/materialEntries";
-import { esPorPieza } from "@/lib/calculationEngine";
 import ReportView, { type BreakdownGroupView } from "@/components/ReportView";
 import { useReportBreakdown, type BreakdownRow } from "@/hooks/useReportBreakdown";
+import { buildBreakdownGroups } from "@/lib/reportBreakdown";
+import { downloadReportPdf } from "@/lib/reportPdf";
+import { fetchYearRange, yearOptions } from "@/lib/capturesRepo";
+import { useQuery } from "@tanstack/react-query";
 import type { MaterialEntry, KPITotals } from "@/context/EcoMetricsContext";
-import html2canvas from "html2canvas-pro";
-import { jsPDF } from "jspdf";
 
-const CLIENT_TYPES = [
+export const CLIENT_TYPES = [
   { value: "corporativo", label: "Corporativo / ESG" },
   { value: "regulatorio", label: "Regulatorio / Auditoría" },
   { value: "comercial", label: "Comercial / Proveedores" },
@@ -30,9 +31,14 @@ interface ReportModalProps {
   periodLabel: string;
   dashYear: number;
   selectedMonths: number[] | null;
-  totals: KPITotals;
-  confirmedEntries: MaterialEntry[];
+  /** Cifras del tablero, usadas solo mientras carga el alcance del reporte */
+  totals?: KPITotals;
+  confirmedEntries?: MaterialEntry[];
+  /** Cliente elegido en la pantalla de origen */
+  initialClienteId?: string | null;
 }
+
+const SIN_CIFRAS: KPITotals = { arboles: 0, co2: 0, energia: 0, agua: 0, kgBrutos: 0, kgNetos: 0, economicImpact: 0 };
 
 export interface ReportRecipient {
   empresa: string;
@@ -43,8 +49,17 @@ export interface ReportRecipient {
 
 const RFC_RE = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
 
-const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, confirmedEntries }: ReportModalProps) => {
+const ReportModal = ({
+  onClose, periodLabel: originPeriodLabel, dashYear: originYear, selectedMonths: originMonths,
+  totals = SIN_CIFRAS, confirmedEntries = [], initialClienteId = null,
+}: ReportModalProps) => {
   const { user, catalog } = useEcoMetrics();
+  // El año se puede cambiar aquí; los meses de origen solo aplican a su propio año
+  const [dashYear, setDashYear] = useState(originYear);
+  const selectedMonths = dashYear === originYear ? originMonths : null;
+  const periodLabel = dashYear === originYear ? originPeriodLabel : `Acumulado ${dashYear}`;
+  const { data: yearRange } = useQuery({ queryKey: ["capture-year-range"], queryFn: fetchYearRange });
+  const years = yearOptions(yearRange?.min ?? null, yearRange?.max ?? null, new Date().getFullYear(), dashYear);
   const [emitError, setEmitError] = useState<string | null>(null);
   const [clientType, setClientType] = useState("corporativo");
   const [step, setStep] = useState<"select" | "recipient" | "preview">("select");
@@ -59,7 +74,7 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
 
   // ---- Filtros del reporte (heredan del dashboard, ajustables aquí) ----
   const { rows: allRows, loading: rowsLoading, loaded: rowsLoaded, error: rowsError } = useReportBreakdown(dashYear, true);
-  const [fCliente, setFCliente] = useState<string>(ALL);
+  const [fCliente, setFCliente] = useState<string>(initialClienteId ?? ALL);
   const [fMaterial, setFMaterial] = useState<string>(ALL);
   const [fMes, setFMes] = useState<string>(
     selectedMonths && selectedMonths.length === 1 ? String(selectedMonths[0]) : ALL
@@ -104,6 +119,11 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
     [baseRows, fCliente, fMaterial, fMes]
   );
 
+  // Un cliente heredado que no tiene operaciones en este alcance no debe dejar el reporte vacío sin explicación
+  useEffect(() => {
+    if (rowsLoaded && !rowsLoading && fCliente !== ALL && !clienteOptions.some(c => c[0] === fCliente)) setFCliente(ALL);
+  }, [rowsLoaded, rowsLoading, fCliente, clienteOptions]);
+
   const filtersActive = fCliente !== ALL || fMaterial !== ALL || fMes !== ALL;
   const useBreakdown = rowsLoaded;
 
@@ -116,66 +136,7 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
   }, [fCliente, fMaterial, fMes, clienteOptions, materialOptions]);
 
   // Agrupación cliente → (material, mes)
-  const breakdown: BreakdownGroupView[] = useMemo(() => {
-    const groups = new Map<string, BreakdownGroupView>();
-    const agg = new Map<string, { g: string; row: BreakdownRow; kg: number; netos: number; co2: number; energia: number; agua: number; arboles: number; economic: number }>();
-
-    filteredRows.forEach(r => {
-      const key = `${r.clienteNombre}||${r.materialCode}||${r.month}`;
-      const prev = agg.get(key);
-      const isBattery = esPorPieza(r.material);
-      const valid = r.kpis.impacto_valido;
-      const item = prev ?? { g: r.clienteNombre, row: r, kg: 0, netos: 0, co2: 0, energia: 0, agua: 0, arboles: 0, economic: 0 };
-      item.kg += r.kgBrutos;
-      item.netos += r.kpis.kg_netos;
-      if (valid && r.kpis.uses_co2) item.co2 += r.kpis.co2;
-      if (valid && r.kpis.uses_energia) item.energia += r.kpis.energia;
-      if (valid && r.kpis.uses_agua) item.agua += r.kpis.agua;
-      if (valid && r.kpis.uses_arboles) item.arboles += r.kpis.arboles;
-      item.economic += r.kpis.economic_impact;
-      agg.set(key, item);
-    });
-
-    [...agg.values()]
-      .sort((a, b) =>
-        a.g.localeCompare(b.g) ||
-        a.row.materialName.localeCompare(b.row.materialName) ||
-        a.row.month - b.row.month
-      )
-      .forEach(item => {
-        const r = item.row;
-        const isBattery = esPorPieza(r.material);
-        const valid = r.kpis.impacto_valido;
-        let g = groups.get(item.g);
-        if (!g) {
-          g = { clienteNombre: item.g, rows: [], totals: { kgBrutos: 0, piezas: 0, kgNetos: 0, co2: 0, energia: 0, agua: 0, arboles: 0, economic: 0 } };
-          groups.set(item.g, g);
-        }
-        g.rows.push({
-          unidad: isBattery ? "pza" : "kg",
-          materialName: r.materialName,
-          materialCode: r.materialCode,
-          month: r.month,
-          kgBrutos: item.kg,
-          kgNetos: isBattery ? null : item.netos,
-          co2: valid && r.kpis.uses_co2 ? item.co2 : null,
-          energia: valid && r.kpis.uses_energia ? item.energia : null,
-          agua: valid && r.kpis.uses_agua ? item.agua : null,
-          arboles: valid && r.kpis.uses_arboles ? item.arboles : null,
-          economic: item.economic,
-        });
-        g.totals.kgBrutos += isBattery ? 0 : item.kg;
-        g.totals.piezas += isBattery ? item.kg : 0;
-        g.totals.kgNetos += item.netos;
-        g.totals.co2 += item.co2;
-        g.totals.energia += item.energia;
-        g.totals.agua += item.agua;
-        g.totals.arboles += item.arboles;
-        g.totals.economic += item.economic;
-      });
-
-    return [...groups.values()];
-  }, [filteredRows]);
+  const breakdown: BreakdownGroupView[] = useMemo(() => buildBreakdownGroups(filteredRows), [filteredRows]);
 
   // Totales y entradas por material: siempre de las operaciones del alcance elegido.
   // Mientras la consulta no termina se usan los del tablero (mismo origen de datos).
@@ -282,36 +243,11 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
     if (!reportRef.current || !cert) return;
     setGenerating(true);
     try {
-      const canvas = await html2canvas(reportRef.current, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: "#ffffff",
-        logging: false,
-      });
-
-      const imgW = canvas.width;
-      const imgH = canvas.height;
-      const pdfW = 210; // A4 mm
-      const pdfH = (imgH * pdfW) / imgW;
-
-      const pdf = new jsPDF({
-        orientation: pdfH > 297 ? "portrait" : "portrait",
-        unit: "mm",
-        format: [pdfW, Math.max(pdfH, 297)],
-      });
-
-      const imgData = canvas.toDataURL("image/png");
-      pdf.addImage(imgData, "PNG", 0, 0, pdfW, pdfH);
-
-      const now = new Date();
-      const pad = (n: number) => String(n).padStart(2, "0");
-      const fecha = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
-      const hora = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-      pdf.save(`IRM Circular Intelligence-${fecha}-${hora}.pdf`);
+      await downloadReportPdf(reportRef.current);
     } finally {
       setGenerating(false);
     }
-  }, [cert, dashYear]);
+  }, [cert]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center sm:pt-8 sm:pb-8 overflow-y-auto win-overlay" role="dialog" aria-modal="true" aria-labelledby="rep-titulo">
@@ -370,7 +306,18 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
               <p className="irm-label">
                 Alcance del reporte {rowsLoading && <span className="font-normal normal-case">(cargando…)</span>}
               </p>
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label className="irm-label" htmlFor="rep-anio">Año</label>
+                  <select
+                    id="rep-anio"
+                    value={dashYear}
+                    onChange={e => { setDashYear(Number(e.target.value)); setFCliente(ALL); setFMaterial(ALL); setFMes(ALL); }}
+                    className="irm-input"
+                  >
+                    {years.map(y => <option key={y} value={y}>{y}</option>)}
+                  </select>
+                </div>
                 <div>
                   <label className="irm-label">Cliente</label>
                   <select
@@ -435,10 +382,10 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
               <button onClick={onClose} className="irm-btn irm-btn-secondary">Cancelar</button>
               <button
                 onClick={handlePrimary}
-                disabled={generating || !rowsLoaded}
+                disabled={generating || !rowsLoaded || rowsLoading}
                 className="irm-btn irm-btn-primary"
               >
-                {!rowsLoaded ? "Cargando datos…" : "Ver vista previa"}
+                {!rowsLoaded || rowsLoading ? "Cargando datos…" : "Ver vista previa"}
               </button>
             </div>
           </div>
