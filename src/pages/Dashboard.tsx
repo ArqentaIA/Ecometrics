@@ -623,7 +623,7 @@ const Dashboard = () => {
                   return (
                     <tr
                       key={e.material.code}
-                      className={`material-tint ${materialToneClass(e.material.code)} transition-colors duration-100 ${e.isConfirmed ? "border-l-[3px] border-l-primary" : ""}`}
+                      className={`material-tint ${materialToneClass(i)} transition-colors duration-100 ${e.isConfirmed ? "border-l-[3px] border-l-primary" : ""}`}
                     >
                       <td className="px-3 py-2 text-muted-foreground">{e.material.display_order}</td>
                       <td className="px-3 py-2 font-medium">{e.material.name}</td>

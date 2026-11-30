@@ -488,7 +488,7 @@ const DataCapture = () => {
                 return (
                   <div
                     key={`${captureScopeKey}|${entry.material.code}`}
-                    className={`win-card material-tint ${materialToneClass(entry.material.code)} p-4 transition-all duration-150 ${
+                    className={`win-card material-tint ${materialToneClass(idx)} p-4 transition-all duration-150 ${
                       entry.isConfirmed
                         ? "border-l-[3px] border-l-primary shadow-[0_2px_12px_-2px_hsl(var(--primary)/0.25)] bg-primary/[0.03]"
                         : state.confirmed

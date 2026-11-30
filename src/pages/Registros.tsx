@@ -293,8 +293,8 @@ const Registros = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {registros.map(({ facts: r, calc }) => (
-                      <Fragment key={r.id}><TableRow className={`material-tint ${materialToneClass(r.material_code)} text-[13px]`}>
+                    {registros.map(({ facts: r, calc }, i) => (
+                      <Fragment key={r.id}><TableRow className={`material-tint ${materialToneClass(i)} text-[13px]`}>
                         <TableCell className="py-2 font-mono text-xs text-muted-foreground" title={r.folio ?? r.id}>
                           {r.folio ?? "—"}
                         </TableCell>
