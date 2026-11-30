@@ -32,7 +32,7 @@ const Login = () => {
       <main className="flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-[400px]">
           <div className="irm-panel p-7">
-            <div className="flex items-center justify-between gap-4 mb-5">
+            <div className="irm-light bg-card flex items-center justify-between gap-4 mb-6 px-4 py-3 rounded-[3px]">
               <img src={logoImr} alt="IRM Circular Intelligence" className="h-20 w-auto object-contain" />
               <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-20 w-auto object-contain" />
             </div>

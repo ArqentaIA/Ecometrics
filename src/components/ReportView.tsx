@@ -93,7 +93,7 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
     return (
       <div
         ref={ref}
-        className="bg-white text-foreground"
+        className="irm-light bg-white text-foreground"
         style={{ width: 900, fontFamily: "'IBM Plex Sans', 'Segoe UI', sans-serif", fontSize: 12, fontVariantNumeric: "tabular-nums" }}
       >
         {/* Header */}

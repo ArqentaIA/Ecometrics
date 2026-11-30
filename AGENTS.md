@@ -15,3 +15,5 @@
 - An emitted report is reopened only from its stored `contenido_canonico` via `capturesFromReportContent` (`src/lib/reportBreakdown.ts`), never from live captures and never re-emitted. Why: a reopened report must show what was certified.
 - Report grouping (client → material → month) lives in `src/lib/reportBreakdown.ts` and PDF download in `src/lib/reportPdf.ts`, shared by preparing and reopening. Why: both paths must render the same report.
 - The Dashboard client filter is applied in `useDashboardFilter` to every figure, and year selectors use `yearOptions(fetchYearRange())`. Why: no figure may ignore the chosen client, and years must come from the data.
+- `:root` holds the dark theme tokens; `.irm-light` restores the light tokens for a subtree and wraps logo plates and `ReportView`. Why: logos and printable reports must stay legible on white.
+- Dashboard visuals are the components in `src/components/dashboard/` (KpiCard, MonthColumns, MaterialRanking), coloured through the `--kpi-*` tokens. Why: every indicator keeps one identity colour across cards and charts.

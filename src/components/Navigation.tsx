@@ -35,7 +35,7 @@ const Navigation = (_props: NavigationProps) => {
   return (
     <>
       {/* Cabecera compacta: marca y cuenta */}
-      <div className="bg-card border-b border-border no-print">
+      <div className="irm-light bg-card border-b border-border no-print">
         <div className="irm-page !pb-0 h-[76px] flex items-center justify-between gap-3">
           <Link to="/" className="flex items-center gap-3 min-w-0" aria-label="IRM Circular Intelligence, ir al inicio">
             <img src={logoIRM} alt="IRM Circular Intelligence" className="h-12 sm:h-16 w-auto object-contain shrink-0" />

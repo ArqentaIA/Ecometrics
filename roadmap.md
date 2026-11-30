@@ -8,6 +8,11 @@ Alcance: recorrido Acceso → Captura → Registros → Dashboard → Reportes. 
 - [x] Dashboard: selector de cliente, «Año completo», «Solo con movimiento»
 - [x] Reportes: preparar desde Reportes, abrir un reporte emitido, ocultar lo que el rol no puede usar
 
+## Rediseño «sala de control oscura» (nov 2026)
+- [x] Tema oscuro en toda la plataforma (logotipos sobre placa clara; reportes y PDF siguen en blanco)
+- [x] Dashboard con indicadores clave grandes y gráficas (mensual, ranking de materiales, valor económico)
+- [ ] Llevar Captura, Registros, Reportes y enlaces públicos al mismo nivel (indicadores y gráficas) cuando el usuario apruebe el Dashboard
+
 ## Abierto (requiere decisión o acceso del usuario)
 - [ ] Probar con una cuenta real Dashboard, Captura, Registros, Reportes, Tracking, Tokens e Importación (solo se probaron con datos de ejemplo simulados; no hay acceso automático a cuentas de este backend)
 - [ ] Decidir si el rol Operador debe poder guardar capturas (hoy la pantalla se lo impide: canConfirmCapture = false)

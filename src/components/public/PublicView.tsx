@@ -15,7 +15,7 @@ const GateFrame = ({ children }: { children: ReactNode }) => (
     <div className="h-1.5 bg-nav" />
     <main className="flex-1 flex items-center justify-center px-4 py-10">
       <div className="irm-panel w-full max-w-[380px] p-7">
-        <div className="flex items-center justify-between gap-4 mb-5">
+        <div className="irm-light bg-card flex items-center justify-between gap-4 mb-6 px-4 py-3 rounded-[3px]">
           <img src={logoIRM} alt="IRM Circular Intelligence" className="h-16 w-auto object-contain" />
           <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-16 w-auto object-contain" />
         </div>
@@ -216,7 +216,7 @@ export const PublicContent = ({ token, mode, initialKpis }: { token: string; mod
 
   return (
     <div className="min-h-screen">
-      <header className="bg-card border-b border-border">
+      <header className="irm-light bg-card border-b border-border">
         <div className="irm-page !pb-0 h-[76px] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <img src={logoIRM} alt="IRM Circular Intelligence" className="h-12 sm:h-16 w-auto object-contain shrink-0" />

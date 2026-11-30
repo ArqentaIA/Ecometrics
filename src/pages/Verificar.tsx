@@ -59,7 +59,7 @@ const Verificar = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="bg-card border-b border-border">
+      <header className="irm-light bg-card border-b border-border">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-[76px] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <img src={logoImrGris} alt="IRM Circular Intelligence" className="h-12 sm:h-16 w-auto object-contain" />
