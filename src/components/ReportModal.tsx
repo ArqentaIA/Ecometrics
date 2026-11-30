@@ -2,9 +2,12 @@ import { useState, useRef, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import {
-  generateFolio, generateDatasetId, computeSHA256,
+  generateFolio, generateDatasetId, certifyContent, HASH_VERSION,
   deriveSignature, buildCanonicalDataset,
 } from "@/lib/reportCertification";
+import { aggregate } from "@/lib/captureCalc";
+import { buildMaterialEntries } from "@/lib/materialEntries";
+import { esPorPieza } from "@/lib/calculationEngine";
 import ReportView, { type BreakdownGroupView } from "@/components/ReportView";
 import { useReportBreakdown, type BreakdownRow } from "@/hooks/useReportBreakdown";
 import type { MaterialEntry, KPITotals } from "@/context/EcoMetricsContext";
@@ -41,7 +44,8 @@ export interface ReportRecipient {
 const RFC_RE = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
 
 const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, confirmedEntries }: ReportModalProps) => {
-  const { user } = useEcoMetrics();
+  const { user, catalog } = useEcoMetrics();
+  const [emitError, setEmitError] = useState<string | null>(null);
   const [clientType, setClientType] = useState("corporativo");
   const [step, setStep] = useState<"select" | "recipient" | "preview">("select");
   const [generating, setGenerating] = useState(false);
@@ -54,7 +58,7 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
   const reportRef = useRef<HTMLDivElement>(null);
 
   // ---- Filtros del reporte (heredan del dashboard, ajustables aquí) ----
-  const { rows: allRows, loading: rowsLoading } = useReportBreakdown(dashYear, true);
+  const { rows: allRows, loading: rowsLoading, loaded: rowsLoaded, error: rowsError } = useReportBreakdown(dashYear, true);
   const [fCliente, setFCliente] = useState<string>(ALL);
   const [fMaterial, setFMaterial] = useState<string>(ALL);
   const [fMes, setFMes] = useState<string>(
@@ -101,7 +105,7 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
   );
 
   const filtersActive = fCliente !== ALL || fMaterial !== ALL || fMes !== ALL;
-  const useBreakdown = allRows.length > 0;
+  const useBreakdown = rowsLoaded;
 
   const filtersLabel = useMemo(() => {
     const parts: string[] = [];
@@ -119,11 +123,11 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
     filteredRows.forEach(r => {
       const key = `${r.clienteNombre}||${r.materialCode}||${r.month}`;
       const prev = agg.get(key);
-      const isBattery = r.materialCode === "BATERIAS";
+      const isBattery = esPorPieza(r.material);
       const valid = r.kpis.impacto_valido;
       const item = prev ?? { g: r.clienteNombre, row: r, kg: 0, netos: 0, co2: 0, energia: 0, agua: 0, arboles: 0, economic: 0 };
       item.kg += r.kgBrutos;
-      item.netos += isBattery ? 0 : r.kpis.kg_netos;
+      item.netos += r.kpis.kg_netos;
       if (valid && r.kpis.uses_co2) item.co2 += r.kpis.co2;
       if (valid && r.kpis.uses_energia) item.energia += r.kpis.energia;
       if (valid && r.kpis.uses_agua) item.agua += r.kpis.agua;
@@ -140,14 +144,15 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
       )
       .forEach(item => {
         const r = item.row;
-        const isBattery = r.materialCode === "BATERIAS";
+        const isBattery = esPorPieza(r.material);
         const valid = r.kpis.impacto_valido;
         let g = groups.get(item.g);
         if (!g) {
-          g = { clienteNombre: item.g, rows: [], totals: { kgBrutos: 0, kgNetos: 0, co2: 0, energia: 0, agua: 0, arboles: 0, economic: 0 } };
+          g = { clienteNombre: item.g, rows: [], totals: { kgBrutos: 0, piezas: 0, kgNetos: 0, co2: 0, energia: 0, agua: 0, arboles: 0, economic: 0 } };
           groups.set(item.g, g);
         }
         g.rows.push({
+          unidad: isBattery ? "pza" : "kg",
           materialName: r.materialName,
           materialCode: r.materialCode,
           month: r.month,
@@ -159,8 +164,9 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
           arboles: valid && r.kpis.uses_arboles ? item.arboles : null,
           economic: item.economic,
         });
-        g.totals.kgBrutos += item.kg;
-        g.totals.kgNetos += isBattery ? 0 : item.netos;
+        g.totals.kgBrutos += isBattery ? 0 : item.kg;
+        g.totals.piezas += isBattery ? item.kg : 0;
+        g.totals.kgNetos += item.netos;
         g.totals.co2 += item.co2;
         g.totals.energia += item.energia;
         g.totals.agua += item.agua;
@@ -171,47 +177,19 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
     return [...groups.values()];
   }, [filteredRows]);
 
-  // Totales y entradas por material derivados de los filtros
-  const effectiveTotals: KPITotals = useMemo(() => {
-    if (!useBreakdown || !filtersActive) return totals;
-    return filteredRows.reduce<KPITotals>(
-      (acc, r) => ({
-        arboles: acc.arboles + r.kpis.arboles,
-        co2: acc.co2 + r.kpis.co2,
-        energia: acc.energia + r.kpis.energia,
-        agua: acc.agua + r.kpis.agua,
-        kgBrutos: acc.kgBrutos + r.kgBrutos,
-        kgNetos: acc.kgNetos + r.kpis.kg_netos,
-        economicImpact: acc.economicImpact + r.kpis.economic_impact,
-      }),
-      { arboles: 0, co2: 0, energia: 0, agua: 0, kgBrutos: 0, kgNetos: 0, economicImpact: 0 }
-    );
-  }, [useBreakdown, filtersActive, filteredRows, totals]);
+  // Totales y entradas por material: siempre de las operaciones del alcance elegido.
+  // Mientras la consulta no termina se usan los del tablero (mismo origen de datos).
+  const filteredCaptures = useMemo(() => filteredRows.map(r => r.capture), [filteredRows]);
 
-  const effectiveEntries: MaterialEntry[] = useMemo(() => {
-    if (!useBreakdown || !filtersActive) return confirmedEntries;
-    const byCode = new Map<string, MaterialEntry>();
-    filteredRows.forEach(r => {
-      const prev = byCode.get(r.materialCode);
-      if (!prev) {
-        byCode.set(r.materialCode, {
-          material: r.material,
-          kg: r.kgBrutos,
-          kpis: { ...r.kpis },
-          isConfirmed: true,
-        });
-      } else {
-        prev.kg += r.kgBrutos;
-        prev.kpis.kg_netos += r.kpis.kg_netos;
-        prev.kpis.co2 += r.kpis.co2;
-        prev.kpis.energia += r.kpis.energia;
-        prev.kpis.agua += r.kpis.agua;
-        prev.kpis.arboles += r.kpis.arboles;
-        prev.kpis.economic_impact += r.kpis.economic_impact;
-      }
-    });
-    return [...byCode.values()];
-  }, [useBreakdown, filtersActive, filteredRows, confirmedEntries]);
+  const effectiveTotals: KPITotals = useMemo(
+    () => (useBreakdown ? aggregate(filteredCaptures) : totals),
+    [useBreakdown, filteredCaptures, totals]
+  );
+
+  const effectiveEntries: MaterialEntry[] = useMemo(
+    () => (useBreakdown ? buildMaterialEntries(filteredCaptures, catalog, {}, false) : confirmedEntries),
+    [useBreakdown, filteredCaptures, catalog, confirmedEntries]
+  );
 
   const effectivePeriodLabel = fMes === ALL ? periodLabel : `${MONTH_LABELS[Number(fMes) - 1]} ${dashYear}`;
 
@@ -219,71 +197,89 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
 
 
 
-  const generateCertification = useCallback(async () => {
+  const buildDestinatario = useCallback(() => {
+    const anyRecipient =
+      recipient.empresa.trim() || recipient.direccion.trim() ||
+      recipient.rfc.trim() || recipient.atencion.trim();
+    return clientType === "corporativo" && anyRecipient
+      ? {
+          empresa: recipient.empresa.trim() || "—",
+          direccion: recipient.direccion.trim() || "—",
+          rfc: recipient.rfc.trim().toUpperCase() || "—",
+          atencion: recipient.atencion.trim() || "—",
+        }
+      : null;
+  }, [recipient, clientType]);
+
+  /** Vista previa: no asigna folio ni registra emisión. */
+  const goToPreview = useCallback(() => {
+    setCert(null);
+    setEmitError(null);
+    setFrozenRecipient(buildDestinatario());
+    setStep("preview");
+  }, [buildDestinatario]);
+
+  /** Emisión: registra el contenido completo. Si el registro falla, no hay reporte emitido. */
+  const emitReport = useCallback(async () => {
+    if (!user) { setEmitError("Sesión no válida: no se puede emitir."); return; }
     setGenerating(true);
+    setEmitError(null);
     try {
       const now = new Date();
       const timestamp = now.toISOString();
       const folio = generateFolio(now);
       const datasetId = generateDatasetId(now);
-      const canonicalDataset = buildCanonicalDataset(effectiveEntries);
-      const anyRecipient =
-        recipient.empresa.trim() || recipient.direccion.trim() ||
-        recipient.rfc.trim() || recipient.atencion.trim();
-      const destinatario = clientType === "corporativo" && anyRecipient
-        ? {
-            empresa: recipient.empresa.trim() || "—",
-            direccion: recipient.direccion.trim() || "—",
-            rfc: recipient.rfc.trim().toUpperCase() || "—",
-            atencion: recipient.atencion.trim() || "—",
-          }
-        : null;
+      const canonicalDataset = buildCanonicalDataset(filteredCaptures);
+      const destinatario = frozenRecipient;
       const parametros = {
         year: dashYear,
         months: fMes === ALL ? (selectedMonths ?? "all") : [Number(fMes)],
         clientType,
         filtro_cliente: fCliente === ALL ? "todos" : fCliente,
         filtro_material: fMaterial === ALL ? "todos" : fMaterial,
+        estado: "confirmadas",
         ...(destinatario ? { destinatario } : {}),
       };
-      setFrozenRecipient(destinatario);
 
-
-      const hash = await computeSHA256({
+      const { contenido, hash } = await certifyContent({
         folio, tipoReporte: "reporte_visual",
-        parametros, datasetRows: canonicalDataset, timestamp,
+        parametros, datasetRows: canonicalDataset, totales: { ...effectiveTotals }, timestamp,
       });
       const firma = deriveSignature(hash, folio);
 
-      if (user) {
-        const { error } = await supabase.from("report_audit_log").insert({
-          folio, hash_sha256: hash, firma_digital: firma,
-          dataset_id: datasetId, tipo_reporte: "reporte_visual",
-          usuario_id: user.id, fecha_generacion: timestamp,
-          parametros_json: parametros, total_registros: effectiveEntries.length,
-        });
-        if (error) console.error("CERT_ERROR", error);
+      const { error } = await (supabase.from("report_audit_log") as any).insert({
+        folio, hash_sha256: hash, firma_digital: firma,
+        dataset_id: datasetId, tipo_reporte: "reporte_visual",
+        usuario_id: user.id, fecha_generacion: timestamp,
+        parametros_json: parametros, total_registros: filteredCaptures.length,
+        contenido_canonico: contenido, hash_version: HASH_VERSION,
+      });
+      if (error) {
+        console.error("CERT_ERROR", error);
+        setEmitError(`No se pudo registrar la emisión: ${error.message}. El reporte NO fue emitido.`);
+        return;
       }
 
-      setCert({ folio, firma, hash, datasetId, fechaEmision: timestamp, totalRegistros: effectiveEntries.length });
-      setStep("preview");
+      setCert({ folio, firma, hash, datasetId, fechaEmision: timestamp, totalRegistros: filteredCaptures.length });
+    } catch (e: any) {
+      setEmitError(`No se pudo emitir el reporte: ${e?.message ?? "error desconocido"}.`);
     } finally {
       setGenerating(false);
     }
-  }, [effectiveEntries, dashYear, selectedMonths, clientType, user, recipient, fCliente, fMaterial, fMes]);
+  }, [user, filteredCaptures, effectiveTotals, frozenRecipient, dashYear, selectedMonths, clientType, fCliente, fMaterial, fMes]);
 
   const handlePrimary = useCallback(() => {
     if (clientType === "corporativo") {
       setStep("recipient");
       return;
     }
-    setFrozenRecipient(null);
-    generateCertification();
-  }, [clientType, generateCertification]);
+    goToPreview();
+  }, [clientType, goToPreview]);
 
 
   const exportPDF = useCallback(async () => {
-    if (!reportRef.current) return;
+    // Solo se descarga un reporte ya emitido
+    if (!reportRef.current || !cert) return;
     setGenerating(true);
     try {
       const canvas = await html2canvas(reportRef.current, {
@@ -336,7 +332,7 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
         {step === "select" ? (
           <div className="p-8">
             <p className="text-sm text-muted-foreground mb-6">
-              Seleccione el tipo de cliente para generar el reporte visual certificado.
+              Paso 1 de 3 — Alcance. Seleccione el tipo de reporte y su alcance. La vista previa no emite ni registra el reporte.
             </p>
 
             <div className="grid grid-cols-2 gap-3 mb-8">
@@ -408,6 +404,7 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
               <span>
                 Período: <strong>{effectivePeriodLabel}</strong> • {effectiveEntries.length} materiales •{" "}
                 {filteredRows.length} capturas confirmadas
+                {rowsError ? <strong className="text-destructive"> • Error de consulta: {rowsError}</strong> : null}
               </span>
             </div>
 
@@ -415,10 +412,10 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
               <button onClick={onClose} className="win-btn-standard text-sm">Cancelar</button>
               <button
                 onClick={handlePrimary}
-                disabled={generating}
-                className="win-btn-standard text-sm bg-primary text-primary-foreground hover:bg-primary/90"
+                disabled={generating || !rowsLoaded}
+                className="win-btn-standard text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
               >
-                {generating ? "⏳ Generando..." : "Generar Vista Previa"}
+                {!rowsLoaded ? "Cargando datos…" : "Ver vista previa"}
               </button>
             </div>
           </div>
@@ -480,7 +477,7 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
             <div className="flex justify-between gap-3 mt-8">
               <button onClick={() => setStep("select")} className="win-btn-standard text-sm">Cancelar</button>
               <button
-                onClick={generateCertification}
+                onClick={goToPreview}
                 disabled={generating}
                 className="win-btn-standard text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
               >
@@ -493,16 +490,35 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
           <div className="p-4">
             {/* Action bar */}
             <div className="flex items-center justify-between mb-4 px-2">
-              <button onClick={() => setStep("select")} className="win-btn-standard text-xs">← Volver</button>
+              <button onClick={() => { setCert(null); setStep("select"); }} className="win-btn-standard text-xs">← Volver</button>
               <div className="flex gap-2">
-                <button
-                  onClick={exportPDF}
-                  disabled={generating}
-                  className="win-btn-standard text-sm bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  {generating ? "⏳ Generando PDF..." : "📥 Generar PDF"}
-                </button>
+                {!cert ? (
+                  <button
+                    onClick={emitReport}
+                    disabled={generating}
+                    className="win-btn-standard text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  >
+                    {generating ? "⏳ Emitiendo..." : "✅ Emitir reporte"}
+                  </button>
+                ) : (
+                  <button
+                    onClick={exportPDF}
+                    disabled={generating}
+                    className="win-btn-standard text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  >
+                    {generating ? "⏳ Generando PDF..." : "📥 Descargar PDF"}
+                  </button>
+                )}
               </div>
+            </div>
+
+            <div className="mb-3 px-2 text-xs" role="status">
+              {cert ? (
+                <span className="text-primary font-semibold">Reporte emitido · Folio {cert.folio}. Ya puede descargar el PDF.</span>
+              ) : (
+                <span className="text-amber-600 font-semibold">VISTA PREVIA — sin folio. Aún no se ha emitido ni registrado ningún reporte.</span>
+              )}
+              {emitError && <p className="text-destructive font-semibold mt-1" role="alert">{emitError}</p>}
             </div>
 
             {/* Report preview with scroll */}
@@ -522,7 +538,7 @@ const ReportModal = ({ onClose, periodLabel, dashYear, selectedMonths, totals, c
             </div>
 
             <p className="text-[10px] text-muted-foreground text-center mt-3">
-              El reporte debe generarse desde la vista estructurada, no desde datos crudos.
+              Alcance → vista previa → emisión → descarga. El folio y el hash se asignan únicamente al emitir.
             </p>
           </div>
         )}

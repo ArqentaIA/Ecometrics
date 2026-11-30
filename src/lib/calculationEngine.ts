@@ -28,6 +28,22 @@ export interface CatalogMaterial {
   factors_source: string;
   default_cost_per_kg: number;
   impacto_valido: boolean;
+  /** Unidad de registro: 'kg' (masa) o 'pza' (piezas). Indefinido = kg. */
+  unidad?: "kg" | "pza";
+}
+
+/** El material se registra por pieza (sin masa, merma ni rendimiento). */
+export const esPorPieza = (m: { unidad?: string | null }): boolean => m.unidad === "pza";
+
+/**
+ * Precio efectivo de un borrador de captura.
+ * - Sin tocar (undefined): precio de catálogo; si el catálogo no tiene precio, queda pendiente.
+ * - Campo vacío (null): precio pendiente.
+ * - Número (incluido 0): se respeta tal cual; el cero explícito nunca se sustituye.
+ */
+export function resolveDraftPrice(draftCost: number | null | undefined, catalogDefault: number | null | undefined): number | null {
+  if (draftCost !== undefined) return draftCost;
+  return catalogDefault != null && catalogDefault > 0 ? catalogDefault : null;
 }
 
 export interface VersionedFactor {
@@ -71,20 +87,21 @@ export interface CalculatedKPIs {
  * REGLA DE ORO:
  *   Base económica:  kg_brutos × precio_kg
  *   Base ambiental:  kg_netos × factor_versionado
- *   kg_netos = kg_brutos × (yield / 100)
+ *   kg_netos = kg_brutos × yield   (yield es fracción: 0.93 = 93 %)
+ *   Precio: undefined → precio de catálogo; null → precio pendiente; 0 → cero explícito
  *
  * Si impacto_valido = false, todos los KPIs ambientales = 0.
  */
 export function calculateIndicators(
   material: CatalogMaterial,
   kgBrutos: number,
-  costPerKg?: number,
+  costPerKg?: number | null,
   versionedFactor?: VersionedFactor | null
 ): CalculatedKPIs {
-  const appliedCost = costPerKg ?? material.default_cost_per_kg ?? 0;
+  const appliedCost = costPerKg === undefined ? (material.default_cost_per_kg ?? 0) : (costPerKg ?? 0);
 
-  // BATERÍAS: special case — by piece, no yield, no env KPIs
-  const isBattery = material.code === 'BATERIAS';
+  // Materiales por pieza: sin rendimiento ni indicadores ambientales
+  const isBattery = esPorPieza(material);
 
   const yieldApplied = isBattery ? 0 : material.default_yield;
   const kgNetos = isBattery ? 0 : kgBrutos * yieldApplied;
@@ -172,10 +189,12 @@ export function buildCaptureSnapshot(
   userId: string,
   month: number,
   year: number,
-  costPerKg?: number,
-  versionedFactor?: VersionedFactor | null
+  costPerKg?: number | null,
+  versionedFactor?: VersionedFactor | null,
+  opts?: { id?: string; confirmedBy?: string }
 ) {
-  const appliedCost = costPerKg ?? material.default_cost_per_kg ?? 0;
+  // undefined → catálogo · null → precio pendiente (se guarda NULL) · 0 → cero explícito
+  const appliedCost: number | null = costPerKg === undefined ? (material.default_cost_per_kg ?? null) : costPerKg;
   const kpis = calculateIndicators(material, kgBrutos, appliedCost, versionedFactor);
 
   const impactoPendiente = !material.impacto_valido ||
@@ -184,8 +203,14 @@ export function buildCaptureSnapshot(
     (material.uses_agua && kpis.factor_agua == null) ||
     (material.uses_arboles && kpis.factor_arboles == null);
 
+  const nowIso = new Date().toISOString();
   return {
+    ...(opts?.id ? { id: opts.id } : {}),
     user_id: userId,
+    unidad: esPorPieza(material) ? "pza" : "kg",
+    capture_origin: "manual",
+    confirmed_at: nowIso,
+    confirmed_by: opts?.confirmedBy ?? userId,
     material_code: material.code,
     material_name: material.name,
     family: material.family,
@@ -212,7 +237,7 @@ export function buildCaptureSnapshot(
     impacto_pendiente: impactoPendiente,
     month,
     year,
-    updated_at: new Date().toISOString(),
+    updated_at: nowIso,
   };
 }
 

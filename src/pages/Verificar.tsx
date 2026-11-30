@@ -12,12 +12,15 @@ const Verificar = () => {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState("");
+  // null = no comprobable (reporte anterior sin contenido guardado) · true/false = resultado de recomputar el hash
+  const [datosIntegros, setDatosIntegros] = useState<boolean | null>(null);
 
   const verify = async (folio: string) => {
     if (!folio.trim()) return;
     setLoading(true);
     setError("");
     setResult(null);
+    setDatosIntegros(null);
     try {
       const { data, error: err } = await supabase
         .rpc("verify_report_by_folio", { _folio: folio.trim() });
@@ -27,6 +30,10 @@ const Verificar = () => {
         setError("Reporte no encontrado o inválido.");
         return;
       }
+      // Nivel 2: el servidor recalcula el SHA-256 del contenido guardado y lo compara con el hash registrado
+      const { data: integ } = await (supabase.rpc as any)("verify_report_integrity", { _folio: folio.trim() });
+      const i = Array.isArray(integ) ? integ[0] : integ;
+      setDatosIntegros(i && i.contenido_disponible ? i.datos_integros === true : null);
       setResult(record);
     } catch (e: any) {
       setError(e.message ?? "Error al verificar");
@@ -60,7 +67,7 @@ const Verificar = () => {
         <div className="w-full max-w-lg">
           <div className="text-center mb-6">
             <h2 className="text-xl font-bold text-gray-800 mb-1">Verificación de Reporte</h2>
-            <p className="text-xs text-gray-500">Valide la autenticidad e integridad de un documento certificado por IRM Circular Intelligence</p>
+            <p className="text-xs text-gray-500">Consulte el registro de un reporte emitido por IRM Circular Intelligence y la integridad de sus datos</p>
           </div>
 
           <div className="rounded-xl bg-white p-6 shadow-lg border border-gray-200">
@@ -94,11 +101,47 @@ const Verificar = () => {
 
             {result && (
               <div className="mt-5 space-y-3">
-                <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: "#e8f5e9", border: "1px solid #a5d6a7" }}>
-                  <span className="text-xl">✔</span>
-                  <div>
-                    <p className="font-bold text-sm" style={{ color: "#2E7D32" }}>Documento verificado</p>
-                    <p className="text-[11px]" style={{ color: "#4CAF50" }}>Integridad confirmada — sin alteraciones detectadas</p>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: "#e8f5e9", border: "1px solid #a5d6a7" }}>
+                    <span className="text-xl">✔</span>
+                    <div>
+                      <p className="font-bold text-sm" style={{ color: "#2E7D32" }}>Folio encontrado</p>
+                      <p className="text-[11px] text-gray-600">El folio corresponde a un reporte emitido y registrado por el sistema.</p>
+                    </div>
+                  </div>
+                  {datosIntegros === true && (
+                    <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: "#e8f5e9", border: "1px solid #a5d6a7" }}>
+                      <span className="text-xl">✔</span>
+                      <div>
+                        <p className="font-bold text-sm" style={{ color: "#2E7D32" }}>Integridad de datos comprobada</p>
+                        <p className="text-[11px] text-gray-600">El contenido registrado del reporte reproduce exactamente su hash SHA-256.</p>
+                      </div>
+                    </div>
+                  )}
+                  {datosIntegros === false && (
+                    <div className="flex items-center gap-3 p-3 rounded-lg bg-red-50 border border-red-200">
+                      <span className="text-xl">❌</span>
+                      <div>
+                        <p className="font-bold text-sm text-red-700">Integridad de datos NO comprobada</p>
+                        <p className="text-[11px] text-red-700">El contenido registrado no reproduce el hash del reporte.</p>
+                      </div>
+                    </div>
+                  )}
+                  {datosIntegros === null && (
+                    <div className="flex items-center gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200">
+                      <span className="text-xl">ℹ</span>
+                      <div>
+                        <p className="font-bold text-sm text-amber-800">Integridad de datos no comprobable</p>
+                        <p className="text-[11px] text-amber-800">Reporte emitido con una versión anterior que no guardaba su contenido. Solo se confirma la existencia del folio.</p>
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 border border-gray-200">
+                    <span className="text-xl">📄</span>
+                    <div>
+                      <p className="font-bold text-sm text-gray-700">Integridad del archivo PDF: no comprobada</p>
+                      <p className="text-[11px] text-gray-600">Esta consulta no revisa el archivo que usted tiene. Coteje el folio, la fecha y el hash impresos con los de esta pantalla.</p>
+                    </div>
                   </div>
                 </div>
 
@@ -128,7 +171,7 @@ const Verificar = () => {
                     <p className="font-mono text-[11px] text-gray-800">{result.dataset_id}</p>
                   </div>
                   <div className="col-span-2">
-                    <span className="text-gray-400 text-[10px] uppercase tracking-wider">Firma digital</span>
+                    <span className="text-gray-400 text-[10px] uppercase tracking-wider">Código de control (abreviatura del hash; no es firma criptográfica)</span>
                     <p className="font-mono text-[11px] text-gray-800">{result.firma_digital}</p>
                   </div>
                   <div className="col-span-2">
@@ -141,7 +184,7 @@ const Verificar = () => {
           </div>
 
           <p className="text-[10px] text-gray-400 text-center mt-6 max-w-sm mx-auto leading-relaxed">
-            Este módulo permite verificar la autenticidad e integridad de reportes generados por el sistema IRM Circular Intelligence.
+            Este módulo comprueba que el folio existe y que los datos registrados del reporte no han cambiado. La comprobación es aritmética y de integridad; no certifica la metodología ni las cifras.
             No se exponen datos financieros ni información sensible.
           </p>
         </div>

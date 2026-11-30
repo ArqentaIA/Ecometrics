@@ -10,6 +10,8 @@ interface KPITotals {
   kgBrutos: number;
   kgNetos: number;
   economicImpact: number;
+  /** Cantidad por pieza (no suma kg) */
+  piezas: number;
 }
 
 export interface PublicMaterialEntry {
@@ -35,7 +37,7 @@ export interface PublicMaterialEntry {
   };
 }
 
-const EMPTY_TOTALS: KPITotals = { arboles: 0, co2: 0, energia: 0, agua: 0, kgBrutos: 0, kgNetos: 0, economicImpact: 0 };
+const EMPTY_TOTALS: KPITotals = { arboles: 0, co2: 0, energia: 0, agua: 0, kgBrutos: 0, kgNetos: 0, economicImpact: 0, piezas: 0 };
 
 export function usePublicDashboardFilter(token: string | null) {
   const [dashYear, setDashYear] = useState(new Date().getFullYear());
@@ -44,6 +46,8 @@ export function usePublicDashboardFilter(token: string | null) {
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [catalog, setCatalog] = useState<CatalogMaterial[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [queryError, setQueryError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   const [captures, setCaptures] = useState<Array<{
     material_code: string;
@@ -86,6 +90,7 @@ export function usePublicDashboardFilter(token: string | null) {
         factors_source: r.factors_source,
         default_cost_per_kg: 0,
         impacto_valido: true,
+        unidad: r.unidad === "pza" ? "pza" : "kg",
       })));
       setCatalogLoading(false);
     };
@@ -97,7 +102,9 @@ export function usePublicDashboardFilter(token: string | null) {
     setLoading(true);
     const { data, error } = await supabase.rpc("get_confirmed_captures_summary" as any, { _year: dashYear, _token: token });
 
+    setQueryError(error ? error.message : null);
     if (!error && data) {
+      setHasLoaded(true);
       setCaptures((data as any[]).map((r: any) => ({
         material_code: r.material_code,
         month: r.month,
@@ -113,7 +120,7 @@ export function usePublicDashboardFilter(token: string | null) {
       setLastUpdated(new Date());
     }
     setLoading(false);
-  }, [dashYear]);
+  }, [dashYear, token]);
 
   useEffect(() => {
     if (catalog.length > 0) loadCaptures();
@@ -124,6 +131,8 @@ export function usePublicDashboardFilter(token: string | null) {
     return captures.filter(c => selectedMonths.includes(c.month));
   }, [captures, selectedMonths]);
 
+  const piezaCodes = useMemo(() => new Set(catalog.filter(m => m.unidad === "pza").map(m => m.code)), [catalog]);
+
   const confirmedTotals: KPITotals = useMemo(() =>
     filteredCaptures.reduce(
       (acc, s) => ({
@@ -131,13 +140,15 @@ export function usePublicDashboardFilter(token: string | null) {
         co2: acc.co2 + s.result_co2,
         energia: acc.energia + s.result_energia,
         agua: acc.agua + s.result_agua,
-        kgBrutos: acc.kgBrutos + s.kg_brutos,
+        // Las piezas no participan en la suma de kg
+        kgBrutos: acc.kgBrutos + (piezaCodes.has(s.material_code) ? 0 : s.kg_brutos),
+        piezas: acc.piezas + (piezaCodes.has(s.material_code) ? s.kg_brutos : 0),
         kgNetos: acc.kgNetos + s.kg_netos,
         economicImpact: acc.economicImpact + s.result_economic_impact,
       }),
       { ...EMPTY_TOTALS }
     ),
-    [filteredCaptures]
+    [filteredCaptures, piezaCodes]
   );
 
   const materialEntries: PublicMaterialEntry[] = useMemo(() => {
@@ -212,6 +223,6 @@ export function usePublicDashboardFilter(token: string | null) {
     monthlyArboles, allMonthsArboles,
     monthlyAgua, allMonthsAgua,
     monthlyKgNetos, allMonthsKgNetos,
-    loading, lastUpdated, catalogLoading,
+    loading, lastUpdated, catalogLoading, error: queryError, hasLoaded,
   };
 }

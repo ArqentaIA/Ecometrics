@@ -16,9 +16,10 @@ import HorizontalBar3D from "@/components/charts/HorizontalBar3D";
 
 import acLogo from "@/assets/logo-ac-recicladores.png";
 import logoImrGris from "@/assets/logo-imr-gris.png";
-import { formatKPI } from "@/lib/calculationEngine";
+import { formatKPI, esPorPieza } from "@/lib/calculationEngine";
+import { canExportRole } from "@/hooks/useUserRole";
 import {
-  generateFolio, generateDatasetId, computeSHA256,
+  generateFolio, generateDatasetId, certifyContent, HASH_VERSION,
   deriveSignature, buildCanonicalDataset,
 } from "@/lib/reportCertification";
 import CertificationBlock from "@/components/CertificationBlock";
@@ -40,6 +41,7 @@ const Dashboard = () => {
     monthlyAgua, allMonthsAgua,
     monthlyKgNetos, allMonthsKgNetos,
     loading, lastUpdated, refreshData, catalogLoading,
+    error: queryError, hasLoaded, lastOperationAt, confirmedCaptures,
   } = useDashboardFilter();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -84,7 +86,8 @@ const Dashboard = () => {
     fechaEmision: string; totalRegistros: number;
   } | null>(null);
 
-  const { user } = useEcoMetrics();
+  const { user, userRole } = useEcoMetrics();
+  const canExport = canExportRole(userRole);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -132,37 +135,43 @@ const Dashboard = () => {
       const timestamp = now.toISOString();
       const folio = generateFolio(now);
       const datasetId = generateDatasetId(now);
-      const canonicalDataset = buildCanonicalDataset(datasetToExport);
+      const canonicalDataset = buildCanonicalDataset(confirmedCaptures);
       const parametros = {
         year: dashYear,
         months: selectedMonths ?? "all",
+        estado: "confirmadas",
       };
 
-      const hash = await computeSHA256({
+      const { contenido, hash } = await certifyContent({
         folio, tipoReporte: "dashboard_export",
-        parametros, datasetRows: canonicalDataset, timestamp,
+        parametros, datasetRows: canonicalDataset, totales: { ...totals }, timestamp,
       });
       const firma = deriveSignature(hash, folio);
 
       // Registrar en BD
-      if (user) {
-        const { error: insertErr } = await supabase.from("report_audit_log").insert({
-          folio, hash_sha256: hash, firma_digital: firma,
-          dataset_id: datasetId, tipo_reporte: "dashboard_export",
-          usuario_id: user.id, fecha_generacion: timestamp,
-          parametros_json: parametros, total_registros: datasetToExport.length,
-        });
-        if (insertErr) console.error("CERT_ERROR", insertErr);
+      // Si la emisión no queda registrada, no se entrega el archivo como emitido
+      if (!user) { alert("Sesión no válida: no se puede registrar la exportación."); return; }
+      const { error: insertErr } = await (supabase.from("report_audit_log") as any).insert({
+        folio, hash_sha256: hash, firma_digital: firma,
+        dataset_id: datasetId, tipo_reporte: "dashboard_export",
+        usuario_id: user.id, fecha_generacion: timestamp,
+        parametros_json: parametros, total_registros: confirmedCaptures.length,
+        contenido_canonico: contenido, hash_version: HASH_VERSION,
+      });
+      if (insertErr) {
+        console.error("CERT_ERROR", insertErr);
+        alert(`No se pudo registrar la exportación (${insertErr.message}). El archivo no se generó.`);
+        return;
       }
 
-      setLastCert({ folio, firma, hash, datasetId, fechaEmision: timestamp, totalRegistros: datasetToExport.length });
+      setLastCert({ folio, firma, hash, datasetId, fechaEmision: timestamp, totalRegistros: confirmedCaptures.length });
 
       // ── CSV ──
       const headers = [
         "Material", "Codigo", "Familia", "Unidad",
-        "KG_Brutos", "Yield", "KG_Netos",
+        "Cantidad", "Rendimiento_Pct", "KG_Netos",
         "Precio_Unitario", "Valor_Economico",
-        "CO2", "Energia", "Agua", "Arboles",
+        "CO2e_kg", "Energia_kWh", "Agua_L", "Arboles",
         "Proveedor", "Fecha_Confirmacion", "Estado",
         "Folio_Certificacion",
       ];
@@ -174,18 +183,19 @@ const Dashboard = () => {
       };
 
       const rows = datasetToExport.map(e => {
-        const isBattery = e.material.code === 'BATERIAS';
+        const isBattery = esPorPieza(e.material);
         const impactoValido = e.kpis.impacto_valido;
         const envCell = (usesFlag: boolean, value: number): string => {
           if (isBattery || !impactoValido || !usesFlag) return "";
           return value.toFixed(4);
         };
-        const costPerKg = (e as any).cost_per_kg_applied ?? 0;
+        // Precio medio ponderado de las operaciones del material
+        const costPerKg = e.kg > 0 ? e.kpis.economic_impact / e.kg : 0;
         return [
           csvEscape(e.material.name), e.material.code, csvEscape(e.material.family),
           isBattery ? "pza" : "kg",
           e.kg.toFixed(2),
-          isBattery ? "" : (e.material.default_yield * 100).toFixed(0),
+          isBattery ? "" : (e.kpis.yield_applied * 100).toFixed(2),
           isBattery ? "" : e.kpis.kg_netos.toFixed(2),
           Number(costPerKg).toFixed(2), e.kpis.economic_impact.toFixed(2),
           envCell(e.kpis.uses_co2, e.kpis.co2),
@@ -209,7 +219,7 @@ const Dashboard = () => {
     } finally {
       setExporting(false);
     }
-  }, [confirmedEntries, dashYear, selectedMonths, user]);
+  }, [confirmedEntries, confirmedCaptures, totals, dashYear, selectedMonths, user]);
 
   // Period label for display
   const periodLabel = isAllMonths
@@ -307,7 +317,7 @@ const Dashboard = () => {
             <span className="font-heading font-semibold text-sm" style={{ color: "#F1F3F6" }}>Sistema sincronizado</span>
           </div>
           <p className="text-[13px] ml-[30px]" style={{ color: "#F1F3F6", opacity: 0.7 }}>
-            {lastUpdated.toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" })} • {lastUpdated.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+            Última consulta: {lastUpdated.toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" })} • {lastUpdated.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
           </p>
           <div className="mt-2.5 ml-[30px] h-[3px] rounded-full overflow-hidden relative" style={{ background: "rgba(0,230,118,0.15)" }}>
             <div className="sync-scan-bar" style={{ background: "#00E676" }} />
@@ -321,7 +331,21 @@ const Dashboard = () => {
         <div className="flex-1 min-w-[260px] flex flex-col justify-center px-2">
           <h2 className="font-heading text-lg font-bold tracking-tight">📊 Indicadores Clave de Impacto</h2>
           <p className="text-[11px] text-muted-foreground italic mt-0.5">
-            Indicadores calculados únicamente sobre capturas confirmadas, usando kg netos estimados y factores versionados por material. ({periodLabel})
+            Valores estimados sobre capturas confirmadas, con el rendimiento y los factores aplicados a cada operación (EPA WARM v16 / GHG Protocol).
+            Periodo: {periodLabel} · Alcance: todos los clientes visibles para su usuario.
+          </p>
+          <p className="text-[11px] mt-0.5" role="status">
+            {queryError
+              ? <span className="text-destructive font-medium">Error de consulta: {queryError}. {hasLoaded ? "Se muestran los últimos datos obtenidos." : "No hay cifras que mostrar."}</span>
+              : !hasLoaded
+                ? <span className="text-muted-foreground">Cargando datos… las cifras aún no están disponibles.</span>
+                : totalConfirmedRecords === 0
+                  ? <span className="text-muted-foreground">Sin registros confirmados en este periodo.</span>
+                  : <span className="text-muted-foreground">
+                      {totalConfirmedRecords} operaciones · {distinctMaterialsCount} materiales en el filtro activo
+                      {totals.piezas > 0 ? ` · ${totals.piezas.toLocaleString("es-MX")} piezas (no suman kg)` : ""}
+                      {lastOperationAt ? ` · Última operación registrada: ${lastOperationAt.toLocaleString("es-MX")}` : ""}
+                    </span>}
           </p>
         </div>
 
@@ -329,7 +353,9 @@ const Dashboard = () => {
           <button onClick={handleRefresh} disabled={refreshing} className="win-btn-standard text-xs">
             {refreshing ? <span className="inline-block w-3.5 h-3.5 border-2 border-foreground border-t-transparent rounded-full animate-spin-slow" /> : "🔄"} Actualizar Datos
           </button>
-          <button onClick={() => setReportOpen(true)} className="win-btn-standard text-xs bg-primary text-primary-foreground hover:bg-primary/90">📄 Seleccionar y generar reporte</button>
+          {canExport && (
+            <button onClick={() => setReportOpen(true)} className="win-btn-standard text-xs bg-primary text-primary-foreground hover:bg-primary/90">📄 Seleccionar y generar reporte</button>
+          )}
         </div>
       </div>
 
@@ -456,7 +482,7 @@ const Dashboard = () => {
             <div className="animate-fade-in transition-opacity duration-300">
               <HorizontalBar3D
                 emoji="📦" title="Volumen Total de Material Recuperado"
-                segments={confirmedEntries
+                segments={confirmedEntries.filter(e => !esPorPieza(e.material))
                   .sort((a, b) => b.kg - a.kg)
                   .slice(0, 8)
                   .map((e, i) => ({
@@ -464,7 +490,7 @@ const Dashboard = () => {
                     value: e.kg,
                     color: ["#22C55E", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#06B6D4", "#F97316", "#EC4899"][i % 8],
                   }))}
-                extraSegments={confirmedEntries
+                extraSegments={confirmedEntries.filter(e => !esPorPieza(e.material))
                   .sort((a, b) => b.kg - a.kg)
                   .slice(8)
                   .map(e => ({ label: e.material.code, value: e.kg, color: "#94A3B8" }))}
@@ -496,7 +522,7 @@ const Dashboard = () => {
           </div>
         )}
         <p className="text-[11px] text-muted-foreground mt-4 px-1 border-l-2 border-primary/40 pl-3">
-          📐 Indicadores calculados sobre kg netos recuperados (kg capturados × yield del material). Solo capturas confirmadas.
+          📐 Peso neto estimado = peso bruto × rendimiento aplicado. Merma estimada = peso bruto − peso neto. Las piezas se presentan aparte y no suman kg. Solo capturas confirmadas.
         </p>
       </section>
 
@@ -504,7 +530,9 @@ const Dashboard = () => {
       <section className="max-w-7xl mx-auto px-5 mb-12">
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-heading text-lg font-bold tracking-tight">📋 Detalle Completo por Material</h2>
-          <button onClick={exportCSV} disabled={exporting} className="win-btn-standard text-xs">{exporting ? "⏳" : "📤"} Exportar CSV</button>
+          {canExport && (
+            <button onClick={exportCSV} disabled={exporting} className="win-btn-standard text-xs">{exporting ? "⏳" : "📤"} Exportar CSV</button>
+          )}
         </div>
         <div className="win-card overflow-hidden">
           <div className="overflow-x-auto">
@@ -553,7 +581,7 @@ const Dashboard = () => {
               <tbody>
                 {sortedEntries.map((e, i) => {
                   const impactoValido = e.kpis.impacto_valido;
-                  const isBattery = e.material.code === 'BATERIAS';
+                  const isBattery = esPorPieza(e.material);
                   const renderEnv = (usesFlag: boolean, value: number, fmtKey: "co2" | "energia" | "agua" | "arboles") => {
                     if (isBattery) return <span className="text-muted-foreground text-[10px]">—</span>;
                     if (!impactoValido) return <span className="text-amber-500 text-[10px] font-medium" title="Validación metodológica pendiente">PENDIENTE</span>;
@@ -576,7 +604,7 @@ const Dashboard = () => {
                         {formatKPI("kg_brutos", e.kg)}{isBattery && e.kg > 0 ? " pzas" : ""}
                       </td>
                       <td className="px-3 py-2 text-muted-foreground font-medium">
-                        {isBattery ? "N/A" : `${(e.material.default_yield * 100).toFixed(0)}%`}
+                        {isBattery ? "N/A" : `${((e.isConfirmed ? e.kpis.yield_applied : e.material.default_yield) * 100).toFixed(0)}%`}
                       </td>
                       <td className="px-3 py-2 font-medium text-muted-foreground/80">
                         {isBattery ? "N/A" : e.kpis.kg_netos > 0 ? formatKPI("kg_netos", e.kpis.kg_netos) : "—"}
@@ -637,7 +665,7 @@ const Dashboard = () => {
         </p>
       </footer>
 
-      {reportOpen && (
+      {reportOpen && canExport && (
         <ReportModal
           onClose={() => setReportOpen(false)}
           periodLabel={periodLabel}

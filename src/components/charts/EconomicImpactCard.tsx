@@ -105,7 +105,7 @@ const EconomicImpactCard = ({
       <div className="flex items-center justify-between mb-1">
         <div className="flex items-center gap-2">
           <span className="text-lg">💰</span>
-          <span className="text-xs font-heading font-bold">Impacto Económico en la Comunidad</span>
+          <span className="text-xs font-heading font-bold">Valor Económico Registrado</span>
         </div>
         {variation !== null ? (
           <span
@@ -277,7 +277,7 @@ const EconomicImpactCard = ({
             }}
           >
             <p className="font-bold text-[11px] mb-1">{MONTH_LABELS[hoveredData.month - 1]} {dashYear}</p>
-            <p>Impacto económico: <span className="font-semibold" style={{ color }}>${hoveredData.value.toLocaleString("es-MX", { maximumFractionDigits: 0 })} MXN</span></p>
+            <p>Valor económico registrado: <span className="font-semibold" style={{ color }}>${hoveredData.value.toLocaleString("es-MX", { maximumFractionDigits: 0 })} MXN</span></p>
             <p>Acumulado anual: <span className="font-semibold">${hoveredData.cumulative.toLocaleString("es-MX", { maximumFractionDigits: 0 })} MXN</span></p>
             {annualTotal > 0 && (
               <p>Participación anual: <span className="font-semibold">{((hoveredData.value / annualTotal) * 100).toFixed(1)}%</span></p>

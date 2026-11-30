@@ -19,6 +19,10 @@ export interface RolePermissions {
   canViewExecutiveReports: boolean;
 }
 
+/** Exportar CSV y generar/descargar reportes PDF */
+export const canExportRole = (role: string | null | undefined): boolean =>
+  role === "administrador" || role === "admin" || role === "direccion";
+
 const ROLE_PERMISSIONS: Record<string, RolePermissions> = {
   operador: {
     canEditKg: true,

@@ -169,9 +169,13 @@ export type Database = {
       }
       material_captures: {
         Row: {
+          anulado_at: string | null
+          anulado_motivo: string | null
+          anulado_por: string | null
           capture_origin: string | null
           capture_role: string | null
           cliente_id: string | null
+          confirmado_previo: boolean | null
           confirmed_at: string | null
           confirmed_by: string | null
           cost_per_kg_applied: number | null
@@ -201,7 +205,9 @@ export type Database = {
           result_economic_impact: number | null
           result_energia: number | null
           status: string
+          status_previo: string | null
           temporary_material_id: string | null
+          unidad: string
           updated_at: string
           user_id: string
           uses_agua: boolean | null
@@ -212,9 +218,13 @@ export type Database = {
           yield_applied: number | null
         }
         Insert: {
+          anulado_at?: string | null
+          anulado_motivo?: string | null
+          anulado_por?: string | null
           capture_origin?: string | null
           capture_role?: string | null
           cliente_id?: string | null
+          confirmado_previo?: boolean | null
           confirmed_at?: string | null
           confirmed_by?: string | null
           cost_per_kg_applied?: number | null
@@ -244,7 +254,9 @@ export type Database = {
           result_economic_impact?: number | null
           result_energia?: number | null
           status?: string
+          status_previo?: string | null
           temporary_material_id?: string | null
+          unidad?: string
           updated_at?: string
           user_id: string
           uses_agua?: boolean | null
@@ -255,9 +267,13 @@ export type Database = {
           yield_applied?: number | null
         }
         Update: {
+          anulado_at?: string | null
+          anulado_motivo?: string | null
+          anulado_por?: string | null
           capture_origin?: string | null
           capture_role?: string | null
           cliente_id?: string | null
+          confirmado_previo?: boolean | null
           confirmed_at?: string | null
           confirmed_by?: string | null
           cost_per_kg_applied?: number | null
@@ -287,7 +303,9 @@ export type Database = {
           result_economic_impact?: number | null
           result_energia?: number | null
           status?: string
+          status_previo?: string | null
           temporary_material_id?: string | null
+          unidad?: string
           updated_at?: string
           user_id?: string
           uses_agua?: boolean | null
@@ -333,6 +351,7 @@ export type Database = {
           impacto_valido: boolean
           is_active: boolean
           name: string
+          unidad: string
           updated_at: string
           updated_by: string | null
           uses_agua: boolean
@@ -362,6 +381,7 @@ export type Database = {
           impacto_valido?: boolean
           is_active?: boolean
           name: string
+          unidad?: string
           updated_at?: string
           updated_by?: string | null
           uses_agua?: boolean
@@ -391,6 +411,7 @@ export type Database = {
           impacto_valido?: boolean
           is_active?: boolean
           name?: string
+          unidad?: string
           updated_at?: string
           updated_by?: string | null
           uses_agua?: boolean
@@ -560,12 +581,14 @@ export type Database = {
       }
       report_audit_log: {
         Row: {
+          contenido_canonico: string | null
           created_at: string
           dataset_id: string
           fecha_generacion: string
           firma_digital: string
           folio: string
           hash_sha256: string
+          hash_version: number
           id: string
           parametros_json: Json
           tipo_reporte: string
@@ -573,12 +596,14 @@ export type Database = {
           usuario_id: string
         }
         Insert: {
+          contenido_canonico?: string | null
           created_at?: string
           dataset_id: string
           fecha_generacion?: string
           firma_digital: string
           folio: string
           hash_sha256: string
+          hash_version?: number
           id?: string
           parametros_json?: Json
           tipo_reporte?: string
@@ -586,12 +611,14 @@ export type Database = {
           usuario_id: string
         }
         Update: {
+          contenido_canonico?: string | null
           created_at?: string
           dataset_id?: string
           fecha_generacion?: string
           firma_digital?: string
           folio?: string
           hash_sha256?: string
+          hash_version?: number
           id?: string
           parametros_json?: Json
           tipo_reporte?: string
@@ -830,6 +857,7 @@ export type Database = {
           family: string
           is_active: boolean
           name: string
+          unidad: string
           uses_agua: boolean
           uses_arboles: boolean
           uses_co2: boolean
@@ -868,6 +896,14 @@ export type Database = {
           parametros_json: Json
           tipo_reporte: string
           total_registros: number
+        }[]
+      }
+      verify_report_integrity: {
+        Args: { _folio: string }
+        Returns: {
+          contenido_disponible: boolean
+          datos_integros: boolean
+          hash_version: number
         }[]
       }
     }

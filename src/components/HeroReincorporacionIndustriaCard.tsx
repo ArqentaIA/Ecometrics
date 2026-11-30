@@ -8,7 +8,7 @@ interface MonthlyData {
 }
 
 interface MaterialEntry {
-  material: { name: string; code: string; default_yield: number };
+  material: { name: string; code: string; default_yield: number; unidad?: "kg" | "pza" };
   kg: number;
   kpis: { kg_netos: number };
   isConfirmed: boolean;
@@ -44,7 +44,7 @@ const HeroReincorporacionIndustriaCard = ({
   const { efBrutos, efNetos } = useMemo(() => {
     let b = 0, n = 0;
     confirmedEntries.forEach(e => {
-      if (e.material.code === 'BATERIAS') return;
+      if (e.material.unidad === "pza") return; // las piezas no tienen rendimiento de masa
       b += e.kg;
       n += e.kpis.kg_netos;
     });

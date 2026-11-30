@@ -345,7 +345,7 @@ const PublicDashboardContent = ({ token }: { token: string }) => {
           />
           <HorizontalBar3D
             emoji="📦" title="Volumen Total de Material Recuperado"
-            segments={confirmedEntries
+            segments={confirmedEntries.filter(e => e.material.unidad !== "pza")
               .sort((a, b) => b.kg - a.kg)
               .slice(0, 8)
               .map((e, i) => ({
@@ -353,7 +353,7 @@ const PublicDashboardContent = ({ token }: { token: string }) => {
                 value: e.kg,
                 color: ["#22C55E", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#06B6D4", "#F97316", "#EC4899"][i % 8],
               }))}
-            extraSegments={confirmedEntries
+            extraSegments={confirmedEntries.filter(e => e.material.unidad !== "pza")
               .sort((a, b) => b.kg - a.kg)
               .slice(8)
               .map(e => ({ label: e.material.code, value: e.kg, color: "#94A3B8" }))}
@@ -374,7 +374,7 @@ const PublicDashboardContent = ({ token }: { token: string }) => {
           </div>
         </div>
         <p className="text-[11px] text-muted-foreground mt-4 px-1 border-l-2 border-primary/40 pl-3">
-          📐 Indicadores calculados sobre kg netos recuperados (kg capturados × yield del material). Solo capturas confirmadas.
+          📐 Peso neto estimado = peso bruto × rendimiento aplicado. Las piezas se presentan aparte y no suman kg. Valores estimados; solo capturas confirmadas.
         </p>
       </section>
 
@@ -400,7 +400,7 @@ const PublicDashboardContent = ({ token }: { token: string }) => {
                     <td className="px-3 py-2 text-muted-foreground">{e.material.display_order}</td>
                     <td className="px-3 py-2 font-medium">{e.material.name}</td>
                     <td className="px-3 py-2 text-muted-foreground text-xs">{e.material.code}</td>
-                    <td className="px-3 py-2 font-semibold">{formatKPI("kg_brutos", e.kg)}</td>
+                    <td className="px-3 py-2 font-semibold">{formatKPI("kg_brutos", e.kg)}{e.material.unidad === "pza" && e.kg > 0 ? " pzas" : ""}</td>
                     <td className="px-3 py-2 text-muted-foreground font-medium">{e.material.default_yield}%</td>
                     <td className="px-3 py-2 font-medium text-muted-foreground/80">
                       {e.kpis.kg_netos > 0 ? formatKPI("kg_netos", e.kpis.kg_netos) : "—"}

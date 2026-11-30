@@ -8,6 +8,8 @@ import {
   VersionedFactor,
   calculateIndicators,
   buildCaptureSnapshot,
+  esPorPieza,
+  resolveDraftPrice,
 } from "@/lib/calculationEngine";
 import { useUserRole, type AppRole, type RolePermissions } from "@/hooks/useUserRole";
 
@@ -29,7 +31,23 @@ export interface KPITotals {
   kgBrutos: number;
   kgNetos: number;
   economicImpact: number;
+  /** Cantidad registrada por pieza (no participa en kg) */
+  piezas?: number;
 }
+
+/** Borrador de una NUEVA operación. opId es su identidad estable: se conserva en reintentos. */
+interface Draft {
+  kg: number;
+  /** undefined = sin tocar (precio de catálogo) · null = pendiente · número = capturado */
+  cost?: number | null;
+  proveedor: string;
+  opId: string;
+}
+
+const PENDING_KEY = "ecometrics_pending_captures";
+const newOpId = () => crypto.randomUUID();
+/** Clave única violada: la operación ya estaba guardada (reintento). */
+export const isAlreadySaved = (err: { code?: string } | null | undefined) => err?.code === "23505";
 
 interface EcoMetricsState {
   isLoggedIn: boolean;
@@ -49,8 +67,8 @@ interface EcoMetricsState {
   versionedFactors: Record<string, VersionedFactor>;
   materialEntries: MaterialEntry[];
   setMaterialKg: (code: string, kg: number) => void;
-  setCostPerKg: (code: string, cost: number) => void;
-  costPerKgMap: Record<string, number>;
+  setCostPerKg: (code: string, cost: number | null) => void;
+  costPerKgMap: Record<string, number | null>;
   proveedorMap: Record<string, string>;
   setProveedor: (code: string, proveedor: string) => void;
   clearAll: () => void;
@@ -65,8 +83,8 @@ interface EcoMetricsState {
   setSelectedClienteId: (id: string | null) => void;
   pendingIncidencias: number;
   loadCaptures: () => Promise<void>;
-  loadingCaptures: boolean;
-  confirmedTotals: KPITotals;
+  /** Clave del alcance activo de captura: cliente + año + mes */
+  captureScopeKey: string;
 }
 
 const EcoMetricsContext = createContext<EcoMetricsState | null>(null);
@@ -78,13 +96,11 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
   const [sessionReady, setSessionReady] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
-  const [kgMap, setKgMap] = useState<Record<string, number>>({});
-  const [costPerKgMap, setCostPerKgMapState] = useState<Record<string, number>>({});
-  const [confirmedMap, setConfirmedMap] = useState<Record<string, boolean>>({});
+  // Borradores de nuevas operaciones, separados por cliente + periodo
+  const [drafts, setDrafts] = useState<Record<string, Record<string, Draft>>>({});
+  const inFlight = React.useRef<Set<string>>(new Set());
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [savingCapture, setSavingCapture] = useState(false);
-  const [loadingCaptures, setLoadingCaptures] = useState(false);
-  const [proveedorMap, setProveedorMapState] = useState<Record<string, string>>({});
   const [captureVersion, setCaptureVersion] = useState(0);
   // Cliente activo de captura (Fase 2 — trazabilidad). Sin autoselección.
   const [selectedClienteId, setSelectedClienteId] = useState<string | null>(null);
@@ -96,17 +112,6 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
 
   // Versioned factors (keyed by material_code → active factor)
   const [versionedFactors, setVersionedFactors] = useState<Record<string, VersionedFactor>>({});
-
-  // Confirmed capture snapshots from DB (for dashboard)
-  const [confirmedSnapshots, setConfirmedSnapshots] = useState<Array<{
-    result_arboles: number;
-    result_co2: number;
-    result_energia: number;
-    result_agua: number;
-    kg_brutos: number;
-    kg_netos: number;
-    result_economic_impact: number;
-  }>>([]);
 
   // ─── Auth ───
   useEffect(() => {
@@ -134,11 +139,7 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
       clearTimeout(timer);
       timer = setTimeout(async () => {
         await supabase.auth.signOut();
-        setKgMap({});
-        setCostPerKgMapState({});
-        setConfirmedMap({});
-        setConfirmedSnapshots([]);
-        setProveedorMapState({});
+        setDrafts({});
       }, INACTIVITY_TIMEOUT);
     };
 
@@ -158,7 +159,6 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
   // ─── Auto-sync pending captures from localStorage ───
   useEffect(() => {
     if (!user) return;
-    const PENDING_KEY = "ecometrics_pending_captures";
     const pending = JSON.parse(localStorage.getItem(PENDING_KEY) ?? "[]");
     if (pending.length === 0) return;
 
@@ -174,7 +174,8 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
           continue;
         }
         const { error } = await supabase.from("material_captures").insert(snapshot as any);
-        if (error) {
+        // Si ya existe con la misma identidad, se guardó antes: no se duplica.
+        if (error && !isAlreadySaved(error)) {
           stillPending.push(item);
         }
       }
@@ -207,11 +208,7 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
 
   const logout = useCallback(async () => {
     await supabase.auth.signOut();
-    setKgMap({});
-    setCostPerKgMapState({});
-    setConfirmedMap({});
-    setConfirmedSnapshots([]);
-    setProveedorMapState({});
+    setDrafts({});
   }, []);
 
   // ─── Load Catalog + Versioned Factors (Rule 2, 5, 14) ───
@@ -285,94 +282,44 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
     }
   }, [sessionReady, user]);
 
-  // ─── Load Captures ───
+  // ─── Alcance de captura: cliente + periodo ───
+  const captureScopeKey = `${selectedClienteId ?? "sin-cliente"}|${currentYear}|${currentMonth}`;
+  const scopeDrafts = useMemo(() => drafts[captureScopeKey] ?? {}, [drafts, captureScopeKey]);
+
+  const patchDraft = useCallback((code: string, patch: Partial<Draft>) => {
+    setDrafts(prev => {
+      const scope = prev[captureScopeKey] ?? {};
+      const current = scope[code] ?? { kg: 0, proveedor: "", opId: newOpId() };
+      return { ...prev, [captureScopeKey]: { ...scope, [code]: { ...current, ...patch } } };
+    });
+  }, [captureScopeKey]);
+
+  /** La pantalla de captura siempre crea operaciones nuevas; esto solo avisa a las demás vistas. */
   const loadCaptures = useCallback(async () => {
-    if (!user) return;
-    setLoadingCaptures(true);
-    try {
-      const { data, error } = await supabase
-        .from("material_captures")
-        .select("material_code, kg_brutos, is_confirmed, result_arboles, result_co2, result_energia, result_agua, kg_netos, cost_per_kg_applied, result_economic_impact, proveedor")
-        .eq("user_id", user.id)
-        .eq("month", currentMonth + 1)
-        .eq("year", currentYear);
-
-      if (error) {
-        console.error("Error loading captures:", error);
-        return;
-      }
-
-      const kgs: Record<string, number> = {};
-      const costs: Record<string, number> = {};
-      const confirmed: Record<string, boolean> = {};
-      const proveedores: Record<string, string> = {};
-      const snapshots: typeof confirmedSnapshots = [];
-
-      catalog.forEach(m => { kgs[m.code] = 0; costs[m.code] = m.default_cost_per_kg ?? 0; });
-
-      data?.forEach(row => {
-        kgs[row.material_code] = Number(row.kg_brutos);
-        const savedCost = Number(row.cost_per_kg_applied ?? 0);
-        const catalogMat = catalog.find(c => c.code === row.material_code);
-        costs[row.material_code] = savedCost > 0 ? savedCost : (catalogMat?.default_cost_per_kg ?? 0);
-        confirmed[row.material_code] = row.is_confirmed ?? false;
-        if ((row as any).proveedor) proveedores[row.material_code] = (row as any).proveedor;
-        if (row.is_confirmed) {
-          snapshots.push({
-            result_arboles: Number(row.result_arboles ?? 0),
-            result_co2: Number(row.result_co2 ?? 0),
-            result_energia: Number(row.result_energia ?? 0),
-            result_agua: Number(row.result_agua ?? 0),
-            kg_brutos: Number(row.kg_brutos ?? 0),
-            kg_netos: Number(row.kg_netos ?? 0),
-            result_economic_impact: Number(row.result_economic_impact ?? 0),
-          });
-        }
-      });
-
-      setKgMap(kgs);
-      setCostPerKgMapState(costs);
-      setConfirmedMap(confirmed);
-      setConfirmedSnapshots(snapshots);
-      setProveedorMapState(proveedores);
-      setLastUpdated(new Date());
-    } finally {
-      setLoadingCaptures(false);
-    }
-  }, [user, currentMonth, currentYear, catalog]);
-
-  useEffect(() => {
-    if (user && catalog.length > 0) loadCaptures();
-  }, [user, currentMonth, currentYear, loadCaptures, catalog]);
+    setLastUpdated(new Date());
+    setCaptureVersion(v => v + 1);
+  }, []);
 
   // ─── Setters ───
-  const setMaterialKg = useCallback((code: string, kg: number) => {
-    setKgMap(prev => ({ ...prev, [code]: kg }));
-    setConfirmedMap(prev => ({ ...prev, [code]: false }));
-  }, []);
+  const setMaterialKg = useCallback((code: string, kg: number) => patchDraft(code, { kg }), [patchDraft]);
+  const setCostPerKg = useCallback((code: string, cost: number | null) => patchDraft(code, { cost }), [patchDraft]);
+  const setProveedor = useCallback((code: string, proveedor: string) => patchDraft(code, { proveedor }), [patchDraft]);
 
   const clearAll = useCallback(() => {
-    setKgMap(prev => {
-      const map: Record<string, number> = {};
-      Object.keys(prev).forEach(k => { map[k] = 0; });
-      return map;
-    });
-    setCostPerKgMapState(() => {
-      const map: Record<string, number> = {};
-      catalog.forEach(m => { map[m.code] = m.default_cost_per_kg ?? 0; });
-      return map;
-    });
-    setConfirmedMap({});
-  }, [catalog]);
+    setDrafts(prev => ({ ...prev, [captureScopeKey]: {} }));
+  }, [captureScopeKey]);
 
-  const setCostPerKg = useCallback((code: string, cost: number) => {
-    setCostPerKgMapState(prev => ({ ...prev, [code]: cost }));
-    setConfirmedMap(prev => ({ ...prev, [code]: false }));
-  }, []);
+  const costPerKgMap: Record<string, number | null> = useMemo(() => {
+    const map: Record<string, number | null> = {};
+    catalog.forEach(m => { map[m.code] = resolveDraftPrice(scopeDrafts[m.code]?.cost, m.default_cost_per_kg); });
+    return map;
+  }, [catalog, scopeDrafts]);
 
-  const setProveedor = useCallback((code: string, proveedor: string) => {
-    setProveedorMapState(prev => ({ ...prev, [code]: proveedor }));
-  }, []);
+  const proveedorMap: Record<string, string> = useMemo(() => {
+    const map: Record<string, string> = {};
+    Object.entries(scopeDrafts).forEach(([code, d]) => { if (d.proveedor) map[code] = d.proveedor; });
+    return map;
+  }, [scopeDrafts]);
 
   // ─── Save Capture (with full snapshot + versioned factors) ───
   const saveCapture = useCallback(async (code: string) => {
@@ -380,20 +327,28 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
     const material = catalog.find(m => m.code === code);
     if (!material) return { error: "Material no encontrado en catálogo" };
 
-    const kg = kgMap[code] ?? 0;
-    const cost = costPerKgMap[code] ?? material.default_cost_per_kg ?? 0;
+    const draft = scopeDrafts[code];
+    const kg = draft?.kg ?? 0;
+    const cost = costPerKgMap[code] ?? null;
+    const porPieza = esPorPieza(material);
 
     // Validations
-    if (kg <= 0) return { error: "El peso capturado debe ser mayor a cero" };
-    if (cost < 0) return { error: "El costo por kg no puede ser negativo" };
-    if (material.default_yield <= 0 || material.default_yield > 1)
-      return { error: "Yield no válido para este material" };
+    if (kg <= 0) return { error: porPieza ? "La cantidad de piezas debe ser mayor a cero" : "El peso capturado debe ser mayor a cero" };
+    if (porPieza && !Number.isInteger(kg)) return { error: "Las piezas deben capturarse en números enteros" };
+    if (cost !== null && cost < 0) return { error: "El precio no puede ser negativo" };
+    if (!porPieza && (material.default_yield <= 0 || material.default_yield > 1))
+      return { error: "Rendimiento no válido para este material" };
 
-    const prov = proveedorMap[code] ?? "";
+    const prov = draft?.proveedor ?? "";
     if (!prov) return { error: "Debe seleccionar un proveedor" };
 
     // Fase 2 — trazabilidad por cliente: obligatorio y explícito
     if (!selectedClienteId) return { error: "Debe seleccionar un cliente antes de confirmar la captura" };
+
+    // Identidad estable de la operación: doble clic o reintento no crean otra fila
+    const opId = draft.opId;
+    if (inFlight.current.has(opId)) return { error: "Esta operación ya se está guardando" };
+    inFlight.current.add(opId);
 
     // Get active versioned factor
     const factor = versionedFactors[code] ?? null;
@@ -405,7 +360,7 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
     setSavingCapture(true);
     try {
       const snapshot = {
-        ...buildCaptureSnapshot(material, kg, user.id, currentMonth + 1, currentYear, cost, factor),
+        ...buildCaptureSnapshot(material, kg, user.id, currentMonth + 1, currentYear, cost, factor, { id: opId }),
         proveedor: prov,
         capture_role: userRole ?? 'user',
         cliente_id: selectedClienteId,
@@ -422,6 +377,11 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
             .from("material_captures")
             .insert(snapshot as any);
 
+          if (error && isAlreadySaved(error)) {
+            // La fila ya existe con esta identidad (un intento anterior sí llegó)
+            lastError = null;
+            break;
+          }
           if (error) {
             lastError = error.message;
             // Only retry on network-like errors, not validation errors
@@ -455,8 +415,8 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
 
       // All retries exhausted — save to localStorage as fallback
       if (lastError) {
-        const PENDING_KEY = "ecometrics_pending_captures";
-        const pending = JSON.parse(localStorage.getItem(PENDING_KEY) ?? "[]");
+        const pending = (JSON.parse(localStorage.getItem(PENDING_KEY) ?? "[]") as any[])
+          .filter(p => p.id !== opId);
         pending.push({ ...snapshot, _failedAt: new Date().toISOString(), _error: lastError });
         localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
 
@@ -465,38 +425,39 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
           description: `No se pudo conectar después de ${MAX_RETRIES} intentos. El dato se guardó localmente y se reenviará cuando haya conexión.`,
           variant: "destructive",
         });
-        return { error: lastError };
+        return { error: "Sin conexión: la captura quedó pendiente de sincronización en este equipo." };
       }
 
-      setConfirmedMap(prev => ({ ...prev, [code]: true }));
+      // Guardada: el borrador se cierra. La siguiente captura es otra operación.
+      setDrafts(prev => {
+        const scope = { ...(prev[captureScopeKey] ?? {}) };
+        delete scope[code];
+        return { ...prev, [captureScopeKey]: scope };
+      });
       await loadCaptures();
-
-      // Increment version so dashboard hook reacts even if not yet mounted
-      setCaptureVersion(v => v + 1);
 
       // Signal dashboard to refresh (works if already mounted)
       window.dispatchEvent(new CustomEvent('capture-confirmed'));
 
       return { error: null };
     } finally {
+      inFlight.current.delete(opId);
       setSavingCapture(false);
     }
-  }, [user, catalog, kgMap, costPerKgMap, proveedorMap, currentMonth, currentYear, loadCaptures, versionedFactors, selectedClienteId, userRole]);
+  }, [user, catalog, scopeDrafts, costPerKgMap, captureScopeKey, currentMonth, currentYear, loadCaptures, versionedFactors, selectedClienteId, userRole]);
 
   // ─── Derived: material entries with live KPIs from engine ───
   const materialEntries: MaterialEntry[] = useMemo(() =>
-    catalog.map(m => ({
-      material: m,
-      kg: kgMap[m.code] ?? 0,
-      kpis: calculateIndicators(
-        m,
-        kgMap[m.code] ?? 0,
-        costPerKgMap[m.code] ?? m.default_cost_per_kg ?? 0,
-        versionedFactors[m.code] ?? null
-      ),
-      isConfirmed: confirmedMap[m.code] ?? false,
-    })),
-    [catalog, kgMap, costPerKgMap, confirmedMap, versionedFactors]
+    catalog.map(m => {
+      const kg = scopeDrafts[m.code]?.kg ?? 0;
+      return {
+        material: m,
+        kg,
+        kpis: calculateIndicators(m, kg, costPerKgMap[m.code], versionedFactors[m.code] ?? null),
+        isConfirmed: false,
+      };
+    }),
+    [catalog, scopeDrafts, costPerKgMap, versionedFactors]
   );
 
   // ─── Live KPI totals (for capture screen) ───
@@ -507,7 +468,8 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
         co2: acc.co2 + e.kpis.co2,
         energia: acc.energia + e.kpis.energia,
         agua: acc.agua + e.kpis.agua,
-        kgBrutos: acc.kgBrutos + e.kg,
+        kgBrutos: acc.kgBrutos + (esPorPieza(e.material) ? 0 : e.kg),
+        piezas: (acc.piezas ?? 0) + (esPorPieza(e.material) ? e.kg : 0),
         kgNetos: acc.kgNetos + e.kpis.kg_netos,
         economicImpact: acc.economicImpact + e.kpis.economic_impact,
       }),
@@ -517,23 +479,6 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
   );
 
   const totalKg = kpiTotals.kgBrutos;
-
-  // ─── Dashboard totals: only confirmed snapshots ───
-  const confirmedTotals: KPITotals = useMemo(() =>
-    confirmedSnapshots.reduce(
-      (acc, s) => ({
-        arboles: acc.arboles + s.result_arboles,
-        co2: acc.co2 + s.result_co2,
-        energia: acc.energia + s.result_energia,
-        agua: acc.agua + s.result_agua,
-        kgBrutos: acc.kgBrutos + s.kg_brutos,
-        kgNetos: acc.kgNetos + s.kg_netos,
-        economicImpact: acc.economicImpact + s.result_economic_impact,
-      }),
-      { ...EMPTY_TOTALS }
-    ),
-    [confirmedSnapshots]
-  );
 
   const refreshData = useCallback(() => { loadCaptures(); }, [loadCaptures]);
 
@@ -551,8 +496,7 @@ export function EcoMetricsProvider({ children }: { children: React.ReactNode }) 
       proveedorMap, setProveedor, clearAll,
       kpiTotals, totalKg,
       refreshData, lastUpdated, captureVersion,
-      savingCapture, saveCapture, loadCaptures, loadingCaptures,
-      confirmedTotals,
+      savingCapture, saveCapture, loadCaptures, captureScopeKey,
     }}>
       {children}
     </EcoMetricsContext.Provider>

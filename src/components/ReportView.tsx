@@ -3,11 +3,12 @@ import logoImrGris from "@/assets/logo-imr-gris.png";
 import logoAC from "@/assets/logo-ac-recicladores.png";
 import CertificationBlock from "@/components/CertificationBlock";
 import HorizontalBarChart from "@/components/HorizontalBarChart";
-import { formatKPI } from "@/lib/calculationEngine";
+import { formatKPI, esPorPieza } from "@/lib/calculationEngine";
 import type { MaterialEntry } from "@/context/EcoMetricsContext";
 import type { KPITotals } from "@/context/EcoMetricsContext";
 
 export interface BreakdownRowView {
+  unidad?: "kg" | "pza";
   materialName: string;
   materialCode: string;
   month: number;
@@ -25,6 +26,7 @@ export interface BreakdownGroupView {
   rows: BreakdownRowView[];
   totals: {
     kgBrutos: number;
+    piezas: number;
     kgNetos: number;
     co2: number;
     energia: number;
@@ -79,7 +81,7 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
     );
 
     const renderEnv = (e: MaterialEntry, usesFlag: boolean, value: number) => {
-      const isBattery = e.material.code === "BATERIAS";
+      const isBattery = esPorPieza(e.material);
       const impactoValido = e.kpis.impacto_valido;
       if (isBattery) return "—";
       if (!impactoValido) return "PENDIENTE";
@@ -105,10 +107,12 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
             </div>
           </div>
           <div className="text-right">
-            <p className="text-[10px] text-gray-500">Fecha de emisión</p>
+            <p className="text-[10px] text-gray-500">{cert ? "Fecha de emisión" : "Fecha de vista previa"}</p>
             <p className="text-[12px] font-semibold text-gray-700">{now.toLocaleDateString("es-MX", { day: "2-digit", month: "long", year: "numeric" })}</p>
             <p className="text-[10px] text-gray-400 mt-0.5">Tipo: {clientType}</p>
-            {cert && <p className="text-[10px] font-mono text-gray-400 mt-0.5">Folio: {cert.folio}</p>}
+            {cert
+              ? <p className="text-[10px] font-mono text-gray-400 mt-0.5">Folio: {cert.folio}</p>
+              : <p className="text-[10px] font-bold text-amber-600 mt-0.5">VISTA PREVIA — NO EMITIDO</p>}
           </div>
         </div>
 
@@ -132,14 +136,20 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
         <div className="px-8 py-5">
           <h2 className="text-[13px] font-bold uppercase tracking-wider text-gray-700 mb-3">Indicadores Clave de Impacto</h2>
           <div className="grid grid-cols-6 gap-3">
-            <KPIBlock label="Material Recuperado" value={formatKPI("kg_netos", totals.kgNetos)} unit="kg netos" color="#4CAF50" />
+            <KPIBlock label="Material Recuperado" value={formatKPI("kg_netos", totals.kgNetos)} unit="kg netos estimados" color="#4CAF50" />
             <KPIBlock label="CO₂ Evitado" value={formatKPI("co2", totals.co2)} unit="kg CO₂e" color="#EF4444" />
             <KPIBlock label="Energía Ahorrada" value={formatKPI("energia", totals.energia)} unit="kWh" color="#F59E0B" />
             {hasAnyAgua && <KPIBlock label="Agua Conservada" value={formatKPI("agua", totals.agua)} unit="litros" color="#3B82F6" />}
             <KPIBlock label="Árboles Equivalentes" value={formatKPI("arboles", totals.arboles)} unit="árboles" color="#16A34A" />
-            <KPIBlock label="Impacto Económico" value={`$${formatKPI("economic_impact", totals.economicImpact)}`} unit="MXN" color="#9333EA" />
+            <KPIBlock label="Valor Económico Registrado" value={`$${formatKPI("economic_impact", totals.economicImpact)}`} unit="MXN" color="#9333EA" />
           </div>
         </div>
+
+        <p className="px-8 -mt-2 pb-3 text-[9px] text-gray-500 leading-snug">
+          Periodo: {periodLabel}{filtersLabel ? ` · ${filtersLabel}` : ""} · Solo capturas confirmadas · Valores estimados: peso neto = peso bruto × rendimiento aplicado; indicadores ambientales = kg netos × factor aplicado a cada operación (EPA WARM v16 / GHG Protocol).
+          {(totals.piezas ?? 0) > 0 ? ` · Además ${(totals.piezas ?? 0).toLocaleString("es-MX")} piezas, que no suman kg.` : ""}
+          {" "}“—” = no aplica · “PENDIENTE” = factor por validar.
+        </p>
 
         {/* Charts */}
         <div className="px-8 pb-4 grid grid-cols-2 gap-4">
@@ -150,7 +160,7 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
           />
           <HorizontalBarChart
             title="Top Materiales por Volumen (kg)"
-            data={confirmedEntries.sort((a, b) => b.kg - a.kg).slice(0, 8).map(e => ({ name: e.material.name.substring(0, 18), value: e.kg }))}
+            data={confirmedEntries.filter(e => !esPorPieza(e.material)).sort((a, b) => b.kg - a.kg).slice(0, 8).map(e => ({ name: e.material.name.substring(0, 18), value: e.kg }))}
             gradient={["#4CAF50", "#81C784"]}
           />
         </div>
@@ -164,25 +174,25 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
                 <th className="px-2 py-1.5 text-left font-semibold">#</th>
                 <th className="px-2 py-1.5 text-left font-semibold">Material</th>
                 <th className="px-2 py-1.5 text-left font-semibold">Código</th>
-                <th className="px-2 py-1.5 text-right font-semibold">KG Brutos</th>
-                <th className="px-2 py-1.5 text-right font-semibold">Yield</th>
+                <th className="px-2 py-1.5 text-right font-semibold">Cantidad</th>
+                <th className="px-2 py-1.5 text-right font-semibold">Rendimiento</th>
                 <th className="px-2 py-1.5 text-right font-semibold">KG Netos</th>
-                <th className="px-2 py-1.5 text-right font-semibold">CO₂e</th>
-                <th className="px-2 py-1.5 text-right font-semibold">Energía</th>
-                {hasAnyAgua && <th className="px-2 py-1.5 text-right font-semibold">Agua</th>}
+                <th className="px-2 py-1.5 text-right font-semibold">CO₂e (kg)</th>
+                <th className="px-2 py-1.5 text-right font-semibold">Energía (kWh)</th>
+                {hasAnyAgua && <th className="px-2 py-1.5 text-right font-semibold">Agua (L)</th>}
                 <th className="px-2 py-1.5 text-right font-semibold">Árboles</th>
               </tr>
             </thead>
             <tbody>
               {confirmedEntries.map((e, i) => {
-                const isBattery = e.material.code === "BATERIAS";
+                const isBattery = esPorPieza(e.material);
                 return (
                   <tr key={e.material.code} style={{ background: i % 2 === 0 ? "#FAFAFA" : "white" }}>
                     <td className="px-2 py-1 text-gray-400">{i + 1}</td>
                     <td className="px-2 py-1 font-medium">{e.material.name}</td>
                     <td className="px-2 py-1 text-gray-500">{e.material.code}</td>
-                    <td className="px-2 py-1 text-right font-semibold">{e.kg.toLocaleString("es-MX", { maximumFractionDigits: 1 })}{isBattery ? " pzas" : ""}</td>
-                    <td className="px-2 py-1 text-right text-gray-500">{isBattery ? "N/A" : `${(e.material.default_yield * 100).toFixed(0)}%`}</td>
+                    <td className="px-2 py-1 text-right font-semibold">{e.kg.toLocaleString("es-MX", { maximumFractionDigits: 1 })}{isBattery ? " pzas" : " kg"}</td>
+                    <td className="px-2 py-1 text-right text-gray-500">{isBattery ? "N/A" : `${(e.kpis.yield_applied * 100).toFixed(0)}%`}</td>
                     <td className="px-2 py-1 text-right">{isBattery ? "N/A" : e.kpis.kg_netos.toLocaleString("es-MX", { maximumFractionDigits: 1 })}</td>
                     <td className="px-2 py-1 text-right">{renderEnv(e, e.kpis.uses_co2, e.kpis.co2)}</td>
                     <td className="px-2 py-1 text-right">{renderEnv(e, e.kpis.uses_energia, e.kpis.energia)}</td>
@@ -192,8 +202,8 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
                 );
               })}
               <tr style={{ background: "#E8F5E9" }} className="font-bold">
-                <td className="px-2 py-1.5" colSpan={3}>TOTALES</td>
-                <td className="px-2 py-1.5 text-right">{totals.kgBrutos.toLocaleString("es-MX", { maximumFractionDigits: 1 })}</td>
+                <td className="px-2 py-1.5" colSpan={3}>TOTALES (kg; piezas aparte)</td>
+                <td className="px-2 py-1.5 text-right">{totals.kgBrutos.toLocaleString("es-MX", { maximumFractionDigits: 1 })} kg</td>
                 <td className="px-2 py-1.5 text-right">—</td>
                 <td className="px-2 py-1.5 text-right">{totals.kgNetos.toLocaleString("es-MX", { maximumFractionDigits: 1 })}</td>
                 <td className="px-2 py-1.5 text-right">{totals.co2.toLocaleString("es-MX", { maximumFractionDigits: 1 })}</td>
@@ -220,7 +230,7 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
                     <tr style={{ background: "#F1F8E9", color: "#2E7D32" }}>
                       <th className="px-2 py-1 text-left font-semibold">Material</th>
                       <th className="px-2 py-1 text-left font-semibold">Mes</th>
-                      <th className="px-2 py-1 text-right font-semibold">KG Brutos</th>
+                      <th className="px-2 py-1 text-right font-semibold">Cantidad</th>
                       <th className="px-2 py-1 text-right font-semibold">KG Netos</th>
                       <th className="px-2 py-1 text-right font-semibold">CO₂e</th>
                       <th className="px-2 py-1 text-right font-semibold">Energía</th>
@@ -237,7 +247,7 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
                         <tr key={`${r.materialCode}-${r.month}-${i}`} style={{ background: i % 2 === 0 ? "#FAFAFA" : "white" }}>
                           <td className="px-2 py-1 font-medium">{r.materialName}</td>
                           <td className="px-2 py-1 text-gray-500">{MONTH_NAMES[r.month - 1] ?? r.month}</td>
-                          <td className="px-2 py-1 text-right font-semibold">{r.kgBrutos.toLocaleString("es-MX", { maximumFractionDigits: 2 })}</td>
+                          <td className="px-2 py-1 text-right font-semibold">{r.kgBrutos.toLocaleString("es-MX", { maximumFractionDigits: 2 })} {r.unidad === "pza" ? "pzas" : "kg"}</td>
                           <td className="px-2 py-1 text-right">{num(r.kgNetos)}</td>
                           <td className="px-2 py-1 text-right">{num(r.co2)}</td>
                           <td className="px-2 py-1 text-right">{num(r.energia)}</td>
@@ -249,7 +259,7 @@ const ReportView = forwardRef<HTMLDivElement, ReportViewProps>(
                     })}
                     <tr className="font-bold" style={{ background: "#EEF7EE" }}>
                       <td className="px-2 py-1" colSpan={2}>Subtotal</td>
-                      <td className="px-2 py-1 text-right">{g.totals.kgBrutos.toLocaleString("es-MX", { maximumFractionDigits: 2 })}</td>
+                      <td className="px-2 py-1 text-right">{g.totals.kgBrutos.toLocaleString("es-MX", { maximumFractionDigits: 2 })} kg{g.totals.piezas > 0 ? ` + ${g.totals.piezas.toLocaleString("es-MX")} pzas` : ""}</td>
                       <td className="px-2 py-1 text-right">{g.totals.kgNetos.toLocaleString("es-MX", { maximumFractionDigits: 2 })}</td>
                       <td className="px-2 py-1 text-right">{g.totals.co2.toLocaleString("es-MX", { maximumFractionDigits: 2 })}</td>
                       <td className="px-2 py-1 text-right">{g.totals.energia.toLocaleString("es-MX", { maximumFractionDigits: 2 })}</td>

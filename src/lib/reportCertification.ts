@@ -1,7 +1,8 @@
 /**
- * Módulo de certificación digital para reportes ECOMETRICS.
- * Genera folio, hash SHA-256, firma digital y dataset ID.
+ * Integridad documental de reportes: folio, contenido canónico, hash SHA-256
+ * y código de control.
  */
+import type { CalculatedCapture } from "@/lib/captureCalc";
 
 /** Genera folio único: ECM-YYYYMMDD-HHMMSS-XXXX */
 export function generateFolio(date: Date = new Date()): string {
@@ -24,42 +25,66 @@ export function generateDatasetId(date: Date = new Date()): string {
   return `DATASET-${datePart}-${suffix}`;
 }
 
-/** Construye payload canónico para hash */
-function buildHashPayload(params: {
+/** Versión del esquema de contenido certificado. v1 = reportes anteriores (hash no reproducible). */
+export const HASH_VERSION = 2;
+
+/**
+ * Serialización canónica: claves ordenadas en todos los niveles (objetos anidados
+ * incluidos), sin espacios, números no finitos como null y undefined omitido.
+ * El mismo contenido produce siempre el mismo texto.
+ */
+export function canonicalize(value: unknown): string {
+  if (value === null || value === undefined) return "null";
+  if (typeof value === "number") return Number.isFinite(value) ? JSON.stringify(value === 0 ? 0 : value) : "null";
+  if (typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+  if (value instanceof Date) return JSON.stringify(value.toISOString());
+  if (Array.isArray(value)) return `[${value.map(canonicalize).join(",")}]`;
+  if (typeof value === "object") {
+    const obj = value as Record<string, unknown>;
+    const keys = Object.keys(obj).filter(k => obj[k] !== undefined).sort();
+    return `{${keys.map(k => `${JSON.stringify(k)}:${canonicalize(obj[k])}`).join(",")}}`;
+  }
+  return "null";
+}
+
+export interface ReportContentInput {
   folio: string;
   tipoReporte: string;
   parametros: Record<string, unknown>;
   datasetRows: Array<Record<string, unknown>>;
+  totales?: Record<string, unknown>;
   timestamp: string;
-}): string {
-  // Deterministic JSON: sort keys
-  return JSON.stringify({
-    folio: params.folio,
-    tipo: params.tipoReporte,
-    parametros: params.parametros,
-    dataset: params.datasetRows,
-    timestamp: params.timestamp,
-  }, Object.keys({
-    folio: 1, tipo: 1, parametros: 1, dataset: 1, timestamp: 1,
-  }));
 }
 
-/** SHA-256 hash using Web Crypto API */
-export async function computeSHA256(params: {
-  folio: string;
-  tipoReporte: string;
-  parametros: Record<string, unknown>;
-  datasetRows: Array<Record<string, unknown>>;
-  timestamp: string;
-}): Promise<string> {
-  const payload = buildHashPayload(params);
-  const encoded = new TextEncoder().encode(payload);
-  const buffer = await crypto.subtle.digest("SHA-256", encoded);
-  const hashArray = Array.from(new Uint8Array(buffer));
-  return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+/** Contenido completo y reconstruible del reporte emitido (texto canónico). */
+export function buildReportContent(p: ReportContentInput): string {
+  return canonicalize({
+    hash_version: HASH_VERSION,
+    folio: p.folio,
+    tipo: p.tipoReporte,
+    timestamp: p.timestamp,
+    parametros: p.parametros,
+    totales: p.totales ?? null,
+    dataset: p.datasetRows,
+  });
 }
 
-/** Firma digital derivada: primeros 16 chars del hash + sufijo del folio */
+/** SHA-256 (hex) de un texto, con Web Crypto */
+export async function sha256Hex(text: string): Promise<string> {
+  const buffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Devuelve el contenido canónico y su hash. El hash cubre TODO el contenido. */
+export async function certifyContent(p: ReportContentInput): Promise<{ contenido: string; hash: string }> {
+  const contenido = buildReportContent(p);
+  return { contenido, hash: await sha256Hex(contenido) };
+}
+
+/**
+ * Código de control: abreviatura del hash + sufijo del folio.
+ * NO es una firma criptográfica; solo ayuda a cotejar visualmente el documento.
+ */
 export function deriveSignature(hash: string, folio: string): string {
   const hashPrefix = hash.substring(0, 16).toUpperCase();
   const folioSuffix = folio.split("-").pop() ?? "XXXX";
@@ -80,22 +105,34 @@ export function getVerificationUrl(folio: string): string | null {
   return `${APP_PUBLIC_URL}/verificar?folio=${encodeURIComponent(folio)}`;
 }
 
-/** Construye dataset rows canónico desde confirmedEntries para hash */
-export function buildCanonicalDataset(
-  entries: Array<{
-    material: { code: string; name: string; family: string };
-    kg: number;
-    kpis: { kg_netos: number; economic_impact: number; co2: number; energia: number; agua: number; arboles: number };
-  }>
-): Array<Record<string, unknown>> {
-  return entries.map(e => ({
-    code: e.material.code,
-    kg: Number(e.kg.toFixed(4)),
-    kg_netos: Number(e.kpis.kg_netos.toFixed(4)),
-    economic_impact: Number(e.kpis.economic_impact.toFixed(4)),
-    co2: Number(e.kpis.co2.toFixed(4)),
-    energia: Number(e.kpis.energia.toFixed(4)),
-    agua: Number(e.kpis.agua.toFixed(4)),
-    arboles: Number(e.kpis.arboles.toFixed(4)),
-  }));
+/**
+ * Dataset canónico por operación: todo lo necesario para reproducir el cálculo
+ * (cantidad, unidad, precio, rendimiento, factores, cliente, periodo y resultados).
+ */
+export function buildCanonicalDataset(captures: CalculatedCapture[]): Array<Record<string, unknown>> {
+  return [...captures]
+    .sort((a, b) => a.facts.id.localeCompare(b.facts.id))
+    .map(({ facts: f, calc: c }) => ({
+      id: f.id,
+      folio: f.folio,
+      cliente_id: f.cliente_id,
+      material: f.material_code,
+      unidad: f.unidad,
+      cantidad: f.cantidad,
+      precio: f.precio,
+      rendimiento: f.yield_applied,
+      factores: {
+        version: f.factor_version,
+        co2: f.uses_co2 ? f.factor_co2 : null,
+        energia: f.uses_energia ? f.factor_energia : null,
+        agua: f.uses_agua ? f.factor_agua : null,
+        arboles: f.uses_arboles ? f.factor_arboles : null,
+        pendiente: f.impacto_pendiente,
+      },
+      periodo: { year: f.year, month: f.month },
+      resultados: {
+        kg_netos: c.kgNetos, merma: c.merma, co2_kg: c.co2, energia_kwh: c.energia,
+        agua_l: c.agua, arboles: c.arboles, valor_economico: c.valorEconomico,
+      },
+    }));
 }

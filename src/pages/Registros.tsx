@@ -1,6 +1,10 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
-import { useRegistrosStore } from "@/stores/useRegistrosStore";
+import {
+  useRegistrosStore, estadoDe, totalesConfirmados, idsPosiblesDuplicados,
+  MAX_FILAS_MOSTRADAS, type EstadoRegistro,
+} from "@/stores/useRegistrosStore";
+import { kgToTon } from "@/lib/captureCalc";
 import Navigation from "@/components/Navigation";
 import HeaderLogos from "@/components/HeaderLogos";
 import acLogo from "@/assets/logo-ac-recicladores.png";
@@ -13,12 +17,22 @@ import { formatKPI } from "@/lib/calculationEngine";
 
 const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
+const ESTADOS: { value: EstadoRegistro; label: string }[] = [
+  { value: "confirmado", label: "Confirmados" },
+  { value: "pendiente", label: "Pendientes de confirmar" },
+  { value: "anulado", label: "Anulados" },
+];
+
 const Registros = () => {
-  const { user, catalog, versionedFactors, userRole } = useEcoMetrics();
-  const { registros, loading, error, undoStack, cargarRegistros, eliminarRegistro, restaurarRegistro, getKPIs } = useRegistrosStore();
+  const { user, catalog, userRole } = useEcoMetrics();
+  const {
+    operaciones, loading, loaded, error, undoStack, lastQueryAt,
+    cargarRegistros, anularRegistro, recuperarRegistro, confirmarRegistro,
+  } = useRegistrosStore();
 
   const [dashYear, setDashYear] = useState(new Date().getFullYear());
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [estado, setEstado] = useState<EstadoRegistro>("confirmado");
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
 
   const isGlobalRole = userRole === "admin" || userRole === "administrador" || userRole === "direccion";
@@ -29,37 +43,51 @@ const Registros = () => {
     }
   }, [user, catalog, dashYear, isGlobalRole, cargarRegistros]);
 
-  const kpis = useMemo(() => getKPIs(catalog, versionedFactors), [registros, catalog, versionedFactors, getKPIs]);
+  // Total del periodo: todas las operaciones confirmadas del año, sin importar cuántas filas se muestren
+  const kpis = useMemo(() => totalesConfirmados(operaciones), [operaciones]);
+  const encontrados = useMemo(() => operaciones.filter(o => estadoDe(o.facts) === estado), [operaciones, estado]);
+  const registros = useMemo(() => encontrados.slice(0, MAX_FILAS_MOSTRADAS), [encontrados]);
+  const duplicados = useMemo(() => idsPosiblesDuplicados(operaciones), [operaciones]);
+  const gruposDuplicados = useMemo(() => new Set(duplicados.values()).size, [duplicados]);
+  const lastOperationAt = useMemo(() => {
+    let max = 0;
+    operaciones.forEach(o => { const t = Date.parse(o.facts.created_at); if (t > max) max = t; });
+    return max ? new Date(max) : null;
+  }, [operaciones]);
 
-  const handleDelete = useCallback(async (id: string) => {
-    setDeletingId(id);
-    const { error } = await eliminarRegistro(id);
-    setDeletingId(null);
-    if (error) {
-      toast({ title: "Error al eliminar", description: error, variant: "destructive" });
-    } else {
-      toast({ title: "Registro eliminado", description: "Puedes deshacer esta acción." });
-    }
-  }, [eliminarRegistro]);
+  const run = useCallback(async (id: string, fn: () => Promise<{ error: string | null }>, okTitle: string, okDesc?: string) => {
+    setBusyId(id);
+    const { error } = await fn();
+    setBusyId(null);
+    if (error) toast({ title: "No se aplicó el cambio", description: error, variant: "destructive" });
+    else toast({ title: okTitle, description: okDesc });
+  }, []);
+
+  const handleAnular = useCallback((id: string) => {
+    if (!window.confirm("¿Anular esta operación? Se conserva con su folio y datos originales, y puede recuperarse.")) return;
+    run(id, () => anularRegistro(id), "Operación anulada", "Sigue disponible en la vista Anulados.");
+  }, [anularRegistro, run]);
 
   const handleRestore = useCallback(async () => {
     setRestoring(true);
-    const { error } = await restaurarRegistro();
+    const { error } = await recuperarRegistro();
     setRestoring(false);
     if (error) {
-      toast({ title: "Error al restaurar", description: error, variant: "destructive" });
+      toast({ title: "Error al recuperar", description: error, variant: "destructive" });
     } else {
-      toast({ title: "Registro restaurado" });
+      toast({ title: "Operación recuperada", description: "Conserva su folio, cliente y datos originales." });
     }
-  }, [restaurarRegistro]);
+  }, [recuperarRegistro]);
 
+  // Mientras no hay una consulta terminada no se presentan ceros como resultado
+  const v = (text: string) => (loaded ? text : "…");
   const kpiCards = [
-    { label: "Volumen Total (kg)", value: formatKPI("kg_brutos", kpis.kgBrutos), icon: "📦" },
-    { label: "Impacto Económico", value: `$${formatKPI("economic_impact", kpis.economicImpact)}`, icon: "💰" },
-    { label: "CO₂e Evitado (t)", value: formatKPI("co2", kpis.co2), icon: "🌿" },
-    { label: "Energía Ahorrada (kWh)", value: formatKPI("energia", kpis.energia), icon: "⚡" },
-    { label: "Agua Conservada (L)", value: formatKPI("agua", kpis.agua), icon: "💧" },
-    { label: "Árboles Preservados", value: formatKPI("arboles", kpis.arboles), icon: "🌳" },
+    { label: "Volumen total (kg)", value: v(formatKPI("kg_brutos", kpis.kgBrutos)), sub: kpis.piezas > 0 ? `+ ${kpis.piezas.toLocaleString("es-MX")} piezas (aparte)` : "solo materiales pesados", icon: "📦" },
+    { label: "Valor económico registrado", value: v(`$${formatKPI("economic_impact", kpis.economicImpact)}`), sub: kpis.preciosPendientes > 0 ? `${kpis.preciosPendientes} con precio pendiente` : "cantidad × precio", icon: "💰" },
+    { label: "CO₂e evitado (kg)", value: v(formatKPI("co2", kpis.co2)), sub: `= ${kgToTon(kpis.co2).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} t CO₂e`, icon: "🌿" },
+    { label: "Energía ahorrada (kWh)", value: v(formatKPI("energia", kpis.energia)), sub: "estimado", icon: "⚡" },
+    { label: "Agua conservada (L)", value: v(formatKPI("agua", kpis.agua)), sub: "estimado", icon: "💧" },
+    { label: "Árboles preservados", value: v(formatKPI("arboles", kpis.arboles)), sub: "estimado", icon: "🌳" },
   ];
 
   return (
@@ -90,7 +118,11 @@ const Registros = () => {
           <div>
             <h1 className="text-xl font-bold text-foreground font-[var(--font-heading)]">Registros</h1>
             <p className="text-sm text-muted-foreground">
-              Últimos 100 registros confirmados — {dashYear}
+              Total del periodo {dashYear}: {loaded ? `${kpis.operaciones} operaciones confirmadas` : "cargando…"} · Alcance: {isGlobalRole ? "todos los usuarios visibles" : "mis capturas"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {lastQueryAt ? `Última consulta: ${lastQueryAt.toLocaleString("es-MX")}` : "Sin consulta completada"}
+              {lastOperationAt ? ` · Última operación registrada: ${lastOperationAt.toLocaleString("es-MX")}` : ""}
             </p>
           </div>
           <div className="flex items-center gap-4">
@@ -99,6 +131,14 @@ const Registros = () => {
                 ↩ Deshacer ({undoStack.length})
               </Button>
             )}
+            <select
+              value={estado}
+              onChange={e => setEstado(e.target.value as EstadoRegistro)}
+              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+              aria-label="Estado de las operaciones"
+            >
+              {ESTADOS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
             <select
               value={dashYear}
               onChange={e => setDashYear(Number(e.target.value))}
@@ -119,28 +159,41 @@ const Registros = () => {
                 <span className="text-lg">{k.icon}</span>
                 <p className="text-xs text-muted-foreground mt-1 leading-tight">{k.label}</p>
                 <p className="text-base font-bold text-foreground mt-0.5">{k.value}</p>
+                <p className="text-[10px] text-muted-foreground leading-tight">{k.sub}</p>
               </CardContent>
             </Card>
           ))}
         </div>
 
+        <p className="text-[11px] text-muted-foreground">
+          Las tarjetas suman todas las operaciones confirmadas de {dashYear}, no solo las filas mostradas. Indicadores ambientales estimados con el rendimiento y los factores aplicados a cada operación.
+          {loaded && kpis.rendimiento !== null && ` Neto estimado ${formatKPI("kg_netos", kpis.kgNetos)} kg · merma estimada ${formatKPI("kg_netos", kpis.merma)} kg · rendimiento agregado ${(kpis.rendimiento * 100).toFixed(2)}%.`}
+        </p>
+
         {/* Error */}
         {error && (
-          <div className="rounded-md bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive">
-            {error}
+          <div className="rounded-md bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive" role="alert">
+            Error de consulta: {error}. {loaded ? "Se muestran los últimos datos obtenidos." : "No hay cifras que mostrar."}
+          </div>
+        )}
+
+        {gruposDuplicados > 0 && (
+          <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            ⚠ {duplicados.size} operaciones confirmadas coinciden entre sí en {gruposDuplicados} grupo(s) (mismo cliente, material, cantidad, precio, proveedor y momento de guardado).
+            Están marcadas como “Posible duplicado” para su revisión; no se eliminó ninguna.
           </div>
         )}
 
         {/* Table */}
         <Card>
           <CardContent className="p-0">
-            {loading ? (
+            {loading && !loaded ? (
               <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
-                Cargando registros...
+                Cargando registros…
               </div>
             ) : registros.length === 0 ? (
               <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
-                No hay registros confirmados para {dashYear}
+                Sin registros {ESTADOS.find(o => o.value === estado)?.label.toLowerCase()} en {dashYear}
               </div>
             ) : (
               <div className="overflow-auto max-h-[60vh]">
@@ -150,9 +203,9 @@ const Registros = () => {
                       <TableHead className="text-xs font-semibold">Folio</TableHead>
                       <TableHead className="text-xs font-semibold">Material</TableHead>
                       <TableHead className="text-xs font-semibold">Familia</TableHead>
-                      <TableHead className="text-xs font-semibold text-right">Kg Brutos</TableHead>
-                      <TableHead className="text-xs font-semibold text-right">$/kg</TableHead>
-                      <TableHead className="text-xs font-semibold text-right">Imp. Económico</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Cantidad</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Precio unitario</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Valor económico</TableHead>
                       <TableHead className="text-xs font-semibold">Proveedor</TableHead>
                       <TableHead className="text-xs font-semibold">Mes</TableHead>
                       <TableHead className="text-xs font-semibold">Fecha</TableHead>
@@ -161,21 +214,32 @@ const Registros = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {registros.map(r => (
+                    {registros.map(({ facts: r, calc }) => (
                       <TableRow key={r.id} className="text-[13px]">
-                        <TableCell className="py-2 font-mono text-xs text-muted-foreground">
-                          {r.folio ? r.folio.slice(0, 16) : "—"}
+                        <TableCell className="py-2 font-mono text-xs text-muted-foreground" title={r.folio ?? r.id}>
+                          {r.folio ?? "—"}
                         </TableCell>
-                        <TableCell className="py-2 font-medium">{r.material_name ?? r.material_code}</TableCell>
+                        <TableCell className="py-2 font-medium">
+                          {r.material_name ?? r.material_code}
+                          {duplicados.has(r.id) && (
+                            <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800" title="Coincide con otra operación; revisar su origen">
+                              Posible duplicado #{duplicados.get(r.id)}
+                            </span>
+                          )}
+                        </TableCell>
                         <TableCell className="py-2 text-muted-foreground">{r.family ?? "—"}</TableCell>
                         <TableCell className="py-2 text-right tabular-nums">
-                          {r.kg_brutos.toLocaleString("es-MX", { maximumFractionDigits: 2 })}
+                          {r.cantidad.toLocaleString("es-MX", { maximumFractionDigits: 3 })} {r.unidad === "pza" ? "pzas" : "kg"}
                         </TableCell>
                         <TableCell className="py-2 text-right tabular-nums">
-                          ${(r.cost_per_kg_applied ?? 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          {calc.estadoPrecio === "pendiente"
+                            ? <span className="text-amber-600">pendiente</span>
+                            : `$${(r.precio ?? 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/${r.unidad === "pza" ? "pza" : "kg"}`}
                         </TableCell>
                         <TableCell className="py-2 text-right tabular-nums font-medium">
-                          ${(r.result_economic_impact ?? 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          {calc.estadoPrecio === "pendiente"
+                            ? "—"
+                            : `$${calc.valorEconomico.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                         </TableCell>
                         <TableCell className="py-2">{r.proveedor ?? "—"}</TableCell>
                         <TableCell className="py-2">{MONTHS[(r.month - 1)] ?? r.month}</TableCell>
@@ -183,18 +247,31 @@ const Registros = () => {
                           {new Date(r.created_at).toLocaleDateString("es-MX")}
                         </TableCell>
                         <TableCell className="py-2 text-xs text-muted-foreground">
-                          {new Date(r.created_at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}
+                          {new Date(r.created_at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                         </TableCell>
-                        <TableCell className="py-2 text-center">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
-                            onClick={() => handleDelete(r.id)}
-                            disabled={deletingId === r.id}
-                          >
-                            {deletingId === r.id ? "..." : "🗑 Eliminar"}
-                          </Button>
+                        <TableCell className="py-2 text-center whitespace-nowrap">
+                          {estado === "pendiente" && (
+                            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={busyId === r.id}
+                              onClick={() => run(r.id, () => confirmarRegistro(r.id), "Operación confirmada", "Se confirmó la misma operación; no se creó otra fila.")}>
+                              ✓ Confirmar
+                            </Button>
+                          )}
+                          {estado === "anulado" ? (
+                            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={busyId === r.id}
+                              onClick={() => run(r.id, () => recuperarRegistro(r.id), "Operación recuperada", "Conserva su folio, cliente y datos originales.")}>
+                              ↩ Recuperar
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                              onClick={() => handleAnular(r.id)}
+                              disabled={busyId === r.id}
+                            >
+                              {busyId === r.id ? "..." : "🚫 Anular"}
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -206,7 +283,8 @@ const Registros = () => {
         </Card>
 
         <p className="text-xs text-muted-foreground text-center">
-          {registros.length} registro{registros.length !== 1 ? "s" : ""} mostrado{registros.length !== 1 ? "s" : ""}
+          Registros encontrados: {encontrados.length} · Filas mostradas: {registros.length}
+          {encontrados.length > registros.length ? ` (las ${MAX_FILAS_MOSTRADAS} más recientes)` : ""}
         </p>
       </div>
     </div>

@@ -20,7 +20,7 @@ const CertificationBlock = ({
       <div className="flex items-start justify-between gap-6">
         <div className="flex-1 space-y-2">
           <h4 className="text-xs font-bold uppercase tracking-widest text-foreground/80">
-            🔒 Documento Certificado Digitalmente
+            🔒 Registro de Integridad del Documento
           </h4>
           <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[11px]">
             <div>
@@ -28,7 +28,7 @@ const CertificationBlock = ({
               <span className="font-mono font-semibold text-foreground">{folio}</span>
             </div>
             <div>
-              <span className="text-muted-foreground">Firma digital:</span>{" "}
+              <span className="text-muted-foreground">Código de control:</span>{" "}
               <span className="font-mono font-semibold text-foreground text-[10px]">{firma}</span>
             </div>
             <div>
@@ -65,7 +65,7 @@ const CertificationBlock = ({
           Los factores de conversión utilizados se basan en metodologías y referencias técnicas reconocidas internacionalmente, como el GHG Protocol, el EPA Waste Reduction Model (WARM) v16 (diciembre 2023) y literatura especializada del sector de reciclaje, lo que permite estimar de forma consistente y verificable los impactos ambientales asociados a la recuperación de materiales.
         </p>
         <p className="text-[11px] leading-relaxed text-[hsl(220,9%,46%)]">
-          Este documento ha sido generado automáticamente por el sistema IRM Circular Intelligence y cuenta con mecanismos de integridad y trazabilidad. Cualquier alteración posterior invalida su autenticidad.
+          Este documento fue generado automáticamente por el sistema IRM Circular Intelligence. El hash SHA-256 cubre el contenido completo del reporte (operaciones, cantidades, unidades, precios, factores, cliente y periodo) y permite comprobar la integridad de los datos con el folio. El código de control es una abreviatura del hash, no una firma criptográfica. Las cifras ambientales son estimaciones.
         </p>
       </div>
     </div>

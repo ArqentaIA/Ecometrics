@@ -277,7 +277,7 @@ export function parseAndValidateTemplate(data: ArrayBuffer): TemplateParseResult
       rowNum,
       material: matchedMat || rawMat,
       kg: kgNum!,
-      precio: precioNum != null && precioNum > 0 ? precioNum : null,
+      precio: precioNum != null && precioNum >= 0 ? precioNum : null, // 0 = cero explícito; vacío = pendiente
       importePagado: importePagadoNum != null && importePagadoNum > 0 ? importePagadoNum : null,
       cliente: matchedCli || rawCli,
       fecha: parsedDate!,

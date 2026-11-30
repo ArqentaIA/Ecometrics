@@ -1,4 +1,5 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { toast } from "@/hooks/use-toast";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import Navigation from "@/components/Navigation";
 import HeaderLogos from "@/components/HeaderLogos";
@@ -6,7 +7,7 @@ import ImpactCards from "@/components/ImpactCards";
 import ExcelUploadProcessor from "@/components/ExcelUploadProcessor";
 import NuevoClienteModal from "@/components/NuevoClienteModal";
 import { useClientes, type NuevoClienteInput } from "@/hooks/useClientes";
-import { formatKPI } from "@/lib/calculationEngine";
+import { formatKPI, esPorPieza } from "@/lib/calculationEngine";
 
 const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const PROVEEDORES = ["Rec. Primario", "Rec. Privado", "Rec. Comercial", "Rec. Industrial", "Otros"];
@@ -21,16 +22,18 @@ interface CaptureState {
 /** Small controlled input that keeps a local string so decimal points aren't lost */
 const CostInput = ({ materialCode, defaultValue, onCommit }: {
   materialCode: string;
-  defaultValue: number;
-  onCommit: (code: string, val: number) => void;
+  /** null = precio pendiente (campo vacío); 0 = cero explícito */
+  defaultValue: number | null;
+  onCommit: (code: string, val: number | null) => void;
 }) => {
-  const [raw, setRaw] = useState(() => defaultValue > 0 ? defaultValue.toFixed(2) : "");
+  const fmt = (v: number | null) => (v === null ? "" : v.toFixed(2));
+  const [raw, setRaw] = useState(() => fmt(defaultValue));
   const committed = useRef(defaultValue);
 
   // Sync if external value changes (e.g. clearAll)
   if (defaultValue !== committed.current && !document.activeElement?.closest(`[data-cost="${materialCode}"]`)) {
     committed.current = defaultValue;
-    setRaw(defaultValue > 0 ? defaultValue.toFixed(2) : "");
+    setRaw(fmt(defaultValue));
   }
 
   return (
@@ -49,8 +52,9 @@ const CostInput = ({ materialCode, defaultValue, onCommit }: {
               committed.current = num;
               onCommit(materialCode, num);
             } else if (val === "") {
-              committed.current = 0;
-              onCommit(materialCode, 0);
+              // Vacío = precio pendiente (no es lo mismo que $0.00)
+              committed.current = null;
+              onCommit(materialCode, null);
             }
           }
         }}
@@ -63,12 +67,12 @@ const CostInput = ({ materialCode, defaultValue, onCommit }: {
             onCommit(materialCode, num);
           } else {
             setRaw("");
-            committed.current = 0;
-            onCommit(materialCode, 0);
+            committed.current = null;
+            onCommit(materialCode, null);
           }
         }}
         className="win-input !w-24 text-right font-semibold text-sm tabular-nums"
-        placeholder="0.00"
+        placeholder="pendiente"
       />
     </div>
   );
@@ -145,7 +149,7 @@ const DataCapture = () => {
     currentMonth, setCurrentMonth, currentYear, setCurrentYear,
     saveCapture, catalogLoading, catalog, permissions, roleLabel,
     proveedorMap, setProveedor,
-    selectedClienteId, setSelectedClienteId, isLoggedIn,
+    selectedClienteId, setSelectedClienteId, isLoggedIn, captureScopeKey,
   } = useEcoMetrics();
 
   const { clientes, loading: clientesLoading, canCreate, createCliente } = useClientes(isLoggedIn);
@@ -163,9 +167,13 @@ const DataCapture = () => {
   const [openImpact, setOpenImpact] = useState<Record<string, boolean>>({});
   const [captureStates, setCaptureStates] = useState<Record<string, CaptureState>>({});
 
-  // Clear local capture states on mount so fields start blank each time
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useState(() => { setCaptureStates({}); });
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+
+  // Cambiar de cliente o periodo abre otro alcance: no se arrastran estados de otra operación
+  useEffect(() => {
+    setCaptureStates({});
+    setRowErrors({});
+  }, [captureScopeKey]);
 
   // ── AUDIT CAPA 3: Datos recibidos en UI (DataCapture) ──
   console.log("AUDIT_UI_INPUT_CAPTURE", {
@@ -190,7 +198,8 @@ const DataCapture = () => {
   const handleConfirm = useCallback(async (code: string) => {
     // Aviso anti-error: precio desproporcionado respecto al catálogo
     const mat = catalog.find(m => m.code === code);
-    const precio = costPerKgMap[code] ?? mat?.default_cost_per_kg ?? 0;
+    const precio = costPerKgMap[code] ?? 0;
+    const unidad = mat && esPorPieza(mat) ? "pza" : "kg";
     const referencia = mat?.default_cost_per_kg ?? 0;
     const desproporcionado =
       precio > 0 && ((referencia > 0 && precio > referencia * 10) || (referencia === 0 && precio > 500));
@@ -198,8 +207,8 @@ const DataCapture = () => {
       const kg = materialEntries.find(e => e.material.code === code)?.kg ?? 0;
       const ok = window.confirm(
         `Verifica el dato antes de guardar:\n\n` +
-        `Peso: ${kg} kg\nMonto por kg: $${precio.toFixed(2)}\nTotal: $${(kg * precio).toFixed(2)} MXN\n\n` +
-        `El monto por kg es mucho mayor al de referencia ($${referencia.toFixed(2)}). ` +
+        `Cantidad: ${kg} ${unidad}\nPrecio por ${unidad}: $${precio.toFixed(2)}\nTotal: $${(kg * precio).toFixed(2)} MXN\n\n` +
+        `El precio por ${unidad} es mucho mayor al de referencia ($${referencia.toFixed(2)}). ` +
         `¿Deseas continuar de todas formas?`
       );
       if (!ok) return;
@@ -207,9 +216,12 @@ const DataCapture = () => {
 
     const result = await saveCapture(code);
     if (result.error) {
-      console.error("Error saving capture:", result.error);
+      // El error se muestra al operador y sus datos permanecen en pantalla para corregirlos
+      setRowErrors(prev => ({ ...prev, [code]: result.error as string }));
+      toast({ title: "No se guardó la captura", description: result.error, variant: "destructive" });
       return;
     }
+    setRowErrors(prev => { const n = { ...prev }; delete n[code]; return n; });
     const now = new Date();
     setCaptureStates(prev => ({
       ...prev,
@@ -336,13 +348,12 @@ const DataCapture = () => {
       <div className="max-w-6xl mx-auto px-5 mb-6">
         <div className="flex gap-0 border-b border-border">
           {["📋 Captura por Material", "📂 Subir Excel / CSV"].map((t, i) => {
-            const disabled = i === 1;
+            const disabled = false;
             return (
               <button
                 key={t}
                 onClick={() => { if (!disabled) setActiveTab(i); }}
                 disabled={disabled}
-                title={disabled ? "Importación temporalmente no disponible — pendiente de rediseño." : undefined}
                 className={`relative pb-3 px-4 text-sm transition-all duration-150 ${
                   disabled
                     ? "text-muted-foreground/50 cursor-not-allowed"
@@ -375,11 +386,12 @@ const DataCapture = () => {
               {materialEntries.map((entry, idx) => {
                 const state = getState(entry.material.code);
                 const ts = state.timestamp ? formatTimestamp(state.timestamp) : null;
-                const isBattery = entry.material.code === 'BATERIAS';
+                const isBattery = esPorPieza(entry.material);
+                const precioFila = costPerKgMap[entry.material.code] ?? null;
 
                 return (
                   <div
-                    key={entry.material.code}
+                    key={`${captureScopeKey}|${entry.material.code}`}
                     className={`win-card p-4 transition-all duration-150 ${
                       entry.isConfirmed
                         ? "border-l-[3px] border-l-primary shadow-[0_2px_12px_-2px_hsl(var(--primary)/0.25)] bg-primary/[0.03]"
@@ -407,7 +419,7 @@ const DataCapture = () => {
                         <div className="flex items-center gap-1.5">
                           <KgInput
                             materialCode={entry.material.code}
-                            defaultValue={entry.isConfirmed ? 0 : entry.kg}
+                            defaultValue={entry.kg}
                             isBattery={isBattery}
                             disabled={entry.isConfirmed && !permissions.canReopenCapture}
                             onChange={handleKgChange}
@@ -419,17 +431,17 @@ const DataCapture = () => {
                       {/* MONTO — opcional, separado del peso */}
                       <div className="flex flex-col gap-0.5 shrink-0 pl-3 border-l border-border/60">
                         <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                          Monto {isBattery ? "$/pza" : "$/kg"} (opcional)
+                          Precio {isBattery ? "$/pza" : "$/kg"} (opcional)
                         </span>
                         {permissions.canEditPrice ? (
                           <CostInput
                             materialCode={entry.material.code}
-                            defaultValue={costPerKgMap[entry.material.code] ?? entry.material.default_cost_per_kg ?? 0}
+                            defaultValue={precioFila}
                             onCommit={(code, val) => setCostPerKg(code, val)}
                           />
                         ) : (
                           <span className="win-input !w-24 text-right font-semibold text-sm tabular-nums bg-muted/50 cursor-not-allowed opacity-75">
-                            {(costPerKgMap[entry.material.code] ?? entry.material.default_cost_per_kg ?? 0).toFixed(2)}
+                            {precioFila === null ? "pendiente" : precioFila.toFixed(2)}
                           </span>
                         )}
                       </div>
@@ -451,9 +463,11 @@ const DataCapture = () => {
                       {entry.kg > 0 && (
                         <div className="shrink-0 px-2 py-1 rounded-md bg-accent/50 text-xs font-semibold text-foreground whitespace-nowrap">
                           <span className="text-muted-foreground font-normal">
-                            {entry.kg} {isBattery ? "pzas" : "kg"} × ${(costPerKgMap[entry.material.code] ?? entry.material.default_cost_per_kg ?? 0).toFixed(2)} ={" "}
+                            {entry.kg} {isBattery ? "pzas" : "kg"} × {precioFila === null ? "precio pendiente" : `$${precioFila.toFixed(2)}`} ={" "}
                           </span>
-                          💰 ${formatKPI("economic_impact", entry.kpis.economic_impact)} <span className="text-muted-foreground font-normal">MXN</span>
+                          {precioFila === null
+                            ? <span className="text-amber-600">sin valor económico</span>
+                            : <>💰 ${formatKPI("economic_impact", entry.kpis.economic_impact)} <span className="text-muted-foreground font-normal">MXN</span></>}
                         </div>
                       )}
 
@@ -532,7 +546,13 @@ const DataCapture = () => {
                     )}
                     {isBattery && (
                       <div className="mt-1.5 ml-12 text-[11px] text-muted-foreground italic">
-                        🔋 Material por pieza — sin yield ni KPIs ambientales. Valor = cantidad × precio unitario.
+                        🔋 Material por pieza — no suma kg, merma ni rendimiento. Valor = piezas × precio por pieza.
+                      </div>
+                    )}
+
+                    {rowErrors[entry.material.code] && (
+                      <div className="mt-2 ml-12 text-[11px] text-destructive font-medium" role="alert">
+                        No se guardó: {rowErrors[entry.material.code]}
                       </div>
                     )}
 
@@ -561,18 +581,7 @@ const DataCapture = () => {
         </div>
       ) : (
         <div className="max-w-6xl mx-auto px-5 pb-8">
-          {/* Importación deshabilitada temporalmente (Fase 1 — trazabilidad por cliente).
-              ExcelUploadProcessor y excelValidator se conservan intactos para el rediseño. */}
-          <div className="win-card p-6 border border-border text-center">
-            <p className="text-3xl mb-2">🚫</p>
-            <p className="text-sm font-semibold text-foreground">
-              Importación temporalmente no disponible — pendiente de rediseño.
-            </p>
-            <p className="text-xs text-muted-foreground mt-2">
-              Utiliza la captura por material mientras se habilita la trazabilidad por cliente.
-            </p>
-          </div>
-          {false && <ExcelUploadProcessor />}
+          <ExcelUploadProcessor clienteNombre={clienteActivo?.nombre ?? null} />
         </div>
       )}
 

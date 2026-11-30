@@ -243,10 +243,10 @@ const KPIsContent = ({ token, initialKpis }: { token: string; initialKpis: strin
           )}
           {visible.has("volume") && (
             <HorizontalBar3D emoji="📦" title="Volumen Total de Material Recuperado"
-              segments={confirmedEntries.sort((a, b) => b.kg - a.kg).slice(0, 8).map((e, i) => ({
+              segments={confirmedEntries.filter(e => e.material.unidad !== "pza").sort((a, b) => b.kg - a.kg).slice(0, 8).map((e, i) => ({
                 label: e.material.code, value: e.kg, color: ["#22C55E", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#06B6D4", "#F97316", "#EC4899"][i % 8],
               }))}
-              extraSegments={confirmedEntries.sort((a, b) => b.kg - a.kg).slice(8).map(e => ({ label: e.material.code, value: e.kg, color: "#94A3B8" }))}
+              extraSegments={confirmedEntries.filter(e => e.material.unidad !== "pza").sort((a, b) => b.kg - a.kg).slice(8).map(e => ({ label: e.material.code, value: e.kg, color: "#94A3B8" }))}
               unit="kg totales" />
           )}
           {visible.has("reincorporation") && (
