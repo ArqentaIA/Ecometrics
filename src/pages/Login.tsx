@@ -27,15 +27,7 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden"
-      style={{
-        background: "linear-gradient(135deg, hsl(120 20% 94%) 0%, hsl(90 18% 95%) 100%)",
-      }}>
-      <div className="absolute inset-0 opacity-[0.03]"
-        style={{
-          backgroundImage: "radial-gradient(circle, hsl(120 20% 20%) 0.5px, transparent 0.5px)",
-          backgroundSize: "20px 20px",
-        }} />
+    <div className="min-h-screen bg-background flex items-center justify-center relative overflow-hidden">
       <div className="animate-fade-slide-up relative z-10 w-full max-w-[400px] mx-4">
         <div className="win-acrylic-strong rounded-xl p-8">
           <div className="flex flex-col items-center mb-7">

@@ -74,28 +74,28 @@ const TrackingOperator = () => {
   }[route.status];
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 text-white p-4">
+    <div className="min-h-screen bg-background text-foreground p-4">
       <div className="max-w-md mx-auto">
         <div className="text-center mb-3">
           <h1 className="font-heading text-[18px] font-bold tracking-tight uppercase">IRM Circular Intelligence</h1>
         </div>
         <header className="mb-4">
-          <p className="text-[11px] uppercase tracking-wider text-slate-400">Tracking Operativo</p>
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Tracking Operativo</p>
           <h2 className="text-xl font-bold">{route.nombre}</h2>
-          <p className="text-sm text-slate-300">Operador: {route.operador}</p>
+          <p className="text-sm text-muted-foreground">Operador: {route.operador}</p>
         </header>
 
         <div className="bg-white/10 backdrop-blur rounded-xl p-4 mb-4 border border-white/10">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-300">Estado</span>
+            <span className="text-xs text-muted-foreground">Estado</span>
             <span className="text-sm font-semibold">{statusLabel}</span>
           </div>
           {lastUpdateMin !== null && (
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-[11px] text-muted-foreground mt-1">
               Última posición de demostración hace {lastUpdateMin} min
             </p>
           )}
-          {lastUpdateMin === null && <p className="text-[11px] text-slate-400 mt-1">Sin posición registrada · modo demostración</p>}
+          {lastUpdateMin === null && <p className="text-[11px] text-muted-foreground mt-1">Sin posición registrada · modo demostración</p>}
         </div>
 
         {route.status === "programada" && (
@@ -118,12 +118,12 @@ const TrackingOperator = () => {
         {(route.status === "en_transito" || route.status === "en_proceso") && (
           <div className="space-y-3">
             <div className="bg-white/5 rounded-xl p-4 border border-white/10">
-              <p className="text-[11px] uppercase tracking-wider text-slate-400 mb-1">Próximo punto</p>
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Próximo punto</p>
               {currentPoint ? (
                 <>
                   <p className="text-lg font-bold">{currentPoint.nombre}</p>
-                  <p className="text-xs text-slate-400">{currentPoint.centro_id}</p>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-xs text-muted-foreground">{currentPoint.centro_id}</p>
+                  <p className="text-[11px] text-muted-foreground mt-1">
                     {currentPoint.lat.toFixed(4)}, {currentPoint.lng.toFixed(4)}
                   </p>
 
@@ -166,7 +166,7 @@ const TrackingOperator = () => {
                   </div>
                 </>
               ) : (
-                <p className="text-sm text-slate-300">Todos los puntos completados</p>
+                <p className="text-sm text-muted-foreground">Todos los puntos completados</p>
               )}
             </div>
 
@@ -187,14 +187,14 @@ const TrackingOperator = () => {
           <div className="bg-green-500/20 border border-green-500/40 rounded-xl p-6 text-center">
             <p className="text-2xl mb-2">✓</p>
             <p className="font-semibold">Ruta finalizada</p>
-            <p className="text-xs text-slate-300 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               {route.points.filter((p) => p.status === "completado").length} de {route.points.length} puntos
             </p>
           </div>
         )}
 
         <div className="mt-6 space-y-2">
-          <p className="text-[11px] uppercase tracking-wider text-slate-400">Puntos de la ruta</p>
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Puntos de la ruta</p>
           {route.points.map((p, idx) => (
             <div
               key={p.id}
@@ -213,14 +213,14 @@ const TrackingOperator = () => {
               </span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate">{p.nombre}</p>
-                <p className="text-[10px] text-slate-400">{p.centro_id}</p>
+                <p className="text-[10px] text-muted-foreground">{p.centro_id}</p>
               </div>
-              <span className="text-[10px] text-slate-400 capitalize">{p.status.replace("_", " ")}</span>
+              <span className="text-[10px] text-muted-foreground capitalize">{p.status.replace("_", " ")}</span>
             </div>
           ))}
         </div>
 
-        <p className="text-center text-[10px] text-slate-500 mt-6">
+        <p className="text-center text-[10px] text-muted-foreground mt-6">
           Token: {token || "—"} · Sim. step #{simIndex}
         </p>
       </div>
