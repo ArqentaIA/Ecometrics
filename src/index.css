@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -196,7 +194,7 @@
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
-    letter-spacing: -0.005em;
+    letter-spacing: 0;
   }
   table {
     font-variant-numeric: tabular-nums;
@@ -298,8 +296,103 @@
     @apply font-semibold;
     font-size: 32px;
     line-height: 1.05;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Executive dashboard: measured series and compact instrument hierarchy. */
+  .irm-dashboard .irm-kpi {
+    min-width: 0;
+    border-top-width: 2px;
+    padding: 16px;
+    transition: border-color 160ms ease;
+  }
+  .irm-dashboard .irm-kpi:hover { border-color: hsl(var(--k)); }
+  .irm-dashboard .irm-kpi-icon {
+    width: 24px;
+    height: 24px;
+    color: hsl(var(--k));
+    background: transparent;
+  }
+  .irm-dashboard .irm-kpi-value {
+    color: hsl(var(--foreground));
+    font-size: 28px;
+    overflow-wrap: anywhere;
+  }
+  .irm-dashboard .irm-hero-value {
+    font-size: 52px;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+  .irm-dashboard .irm-panel-title { font-size: 16px; }
+  .irm-dashboard .irm-panel-head { padding: 14px 20px; }
+  .irm-dashboard-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .irm-dashboard-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .irm-dashboard-balance {
+    border-left: 3px solid hsl(var(--primary));
+    padding: 22px;
+    min-width: 0;
+    background: hsl(var(--card));
+  }
+  .irm-trend { min-width: 0; padding: 12px 16px 16px; }
+  .irm-trend svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .irm-sparkline { height: 40px; }
+  .irm-sparkline svg { width: 100%; height: 40px; display: block; }
+  .irm-trend-readout {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 30px;
+    font-size: 13px;
+    margin-bottom: 6px;
+    color: hsl(var(--muted-foreground));
+  }
+  .irm-series-key { display: inline-flex; align-items: center; gap: 8px; }
+  .irm-series-key::before { content: ''; width: 16px; height: 3px; background: hsl(var(--series)); }
+  .irm-chart-grid { stroke: hsl(var(--rule)); stroke-width: 1; }
+  .irm-chart-vertical { stroke-dasharray: 3 5; }
+  .irm-chart-label { fill: hsl(var(--muted-foreground)); font-size: 13px; font-family: var(--font-body); }
+  .irm-trend-fill { fill: hsl(var(--series) / 0.08); }
+  .irm-trend-line { fill: none; stroke: hsl(var(--series)); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .irm-trend-point { fill: hsl(var(--series)); stroke: hsl(var(--card)); stroke-width: 2; }
+  .irm-chart-cursor { stroke: hsl(var(--muted-foreground)); stroke-dasharray: 3 3; }
+  .irm-chart-hit { fill: transparent; cursor: crosshair; }
+  .irm-chart-hit:focus-visible { outline: none; stroke: hsl(var(--ring)); stroke-width: 1.5; }
+  @media (min-width: 1024px) {
+    .irm-dashboard-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .irm-dashboard-overview { grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.65fr); }
+  }
+  @media (min-width: 1100px) {
+    .irm-dashboard-kpis:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  }
+  @media (max-width: 1099px) {
+    .irm-dashboard-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
+  @media (max-width: 639px) {
+    .irm-dashboard-kpis { gap: 10px; }
+    .irm-dashboard .irm-kpi { padding: 12px; }
+    .irm-dashboard .irm-kpi-value { font-size: 26px; }
+    .irm-dashboard .irm-kpi h3 { font-size: 13px; }
+    .irm-dashboard .irm-hero-value { font-size: 42px; }
+    .irm-dashboard-balance { padding: 18px; }
+    .irm-trend { padding-left: 8px; padding-right: 8px; }
+    .irm-trend .irm-chart-label { font-size: 24px; }
+  }
+  @media (max-width: 479px) {
+    .irm-dashboard-kpis { grid-template-columns: minmax(0, 1fr); }
+    .irm-dashboard .irm-kpi-value { font-size: 32px; }
+    .irm-dashboard .irm-kpi { padding: 16px; }
   }
 
   .irm-band {

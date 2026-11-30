@@ -11,6 +11,7 @@ Alcance: recorrido Acceso → Captura → Registros → Dashboard → Reportes. 
 ## Rediseño «sala de control oscura» (nov 2026)
 - [x] Tema oscuro en toda la plataforma (logotipos sobre placa clara; reportes y PDF siguen en blanco)
 - [x] Dashboard con indicadores clave grandes y gráficas (mensual, ranking de materiales, valor económico)
+- [x] Ajustar Dashboard a la referencia «Panel ejecutivo de inteligencia industrial»: jerarquía compacta, tendencias y verificación visual con ejemplos temporales (sin sesión real)
 - [ ] Llevar Captura, Registros, Reportes y enlaces públicos al mismo nivel (indicadores y gráficas) cuando el usuario apruebe el Dashboard
 
 ## Abierto (requiere decisión o acceso del usuario)
@@ -21,5 +22,5 @@ Alcance: recorrido Acceso → Captura → Registros → Dashboard → Reportes. 
 - [ ] Triggers de la Fase 2 (cliente obligatorio / inmutable) siguen sin aplicarse
 - [ ] Edición de cantidades de una operación ya guardada (hoy: anular y volver a capturar)
 - [ ] Revisar etiquetas de variación porcentual y participaciones (periodos y denominadores)
-- [ ] Ajustar composición con las imágenes de referencia (Dashboard, Captura, Tracking) cuando el usuario las adjunte
+- [ ] Ajustar composición de Captura y Tracking cuando el usuario adjunte sus referencias y confirme el alcance
 - [ ] Fecha de señal GPS real en Tracking

@@ -19,8 +19,10 @@ import CertificationBlock from "@/components/CertificationBlock";
 import KpiCard from "@/components/dashboard/KpiCard";
 import MonthColumns from "@/components/dashboard/MonthColumns";
 import MaterialRanking from "@/components/dashboard/MaterialRanking";
+import MonthlyTrend from "@/components/dashboard/MonthlyTrend";
+import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
-import { Banknote, Cloud, Droplets, TreePine, Zap } from "lucide-react";
+import { Banknote, Cloud, Droplets, TreePine, Zap, RefreshCw, Plus, FileText, Activity, Recycle } from "lucide-react";
 
 
 const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -207,7 +209,7 @@ const Dashboard = () => {
   // Period label for display
   const periodLabel = isAllMonths
     ? `Acumulado ${dashYear}`
-    : selectedMonths!.map(m => MONTHS[m - 1]).join(", ") + ` ${dashYear}`;
+    : (selectedMonths ?? []).map(m => MONTHS[m - 1]).join(", ") + ` ${dashYear}`;
 
   const fechaHora = (d: Date) =>
     d.toLocaleString("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -274,47 +276,47 @@ const Dashboard = () => {
     <div className="min-h-screen">
       <Navigation />
 
-      <main className="irm-page">
+      <main className="irm-page irm-dashboard">
         <PageHeader
-          module="Dashboard"
+          module="Panel ejecutivo"
           title="Indicadores clave de impacto"
           context={
             <span role="status">
               {!hasLoaded && !queryError
                 ? "Cargando datos…"
-                : <>{periodLabel}{clienteFilter ? ` · ${nombreCliente(clienteFilter)}` : ""} · actualizado {fechaHora(lastUpdated)}</>}
+                : <>Actualizado {fechaHora(lastUpdated)} · {clienteFilter ? nombreCliente(clienteFilter) : "Todos los clientes"}</>}
             </span>
           }
           actions={
             <>
-              <button onClick={handleRefresh} disabled={refreshing || loading} className="irm-btn irm-btn-ghost">
-                {refreshing || loading ? "Actualizando…" : "Actualizar"}
-              </button>
-              <Link to="/capture" className="irm-btn irm-btn-secondary">Registrar materiales</Link>
+              <Button variant="ghost" size="icon" onClick={handleRefresh} disabled={refreshing || loading} aria-label="Actualizar datos" title="Actualizar datos">
+                <RefreshCw className={refreshing || loading ? "animate-spin" : ""} />
+              </Button>
+              <Button variant="outline" asChild><Link to="/capture"><Plus />Registrar materiales</Link></Button>
               {canExport && (
-                <button onClick={() => setReportOpen(true)} className="irm-btn irm-btn-primary">Preparar reporte</button>
+                <Button onClick={() => setReportOpen(true)}><FileText />Preparar reporte</Button>
               )}
             </>
           }
         />
 
         {/* Filtros: año, meses y cliente */}
-        <section aria-label="Periodo y cliente" className="irm-panel mb-5 px-4 py-3 flex flex-wrap items-end gap-x-6 gap-y-3">
+        <section aria-label="Periodo y cliente" className="border-y border-rule mb-5 py-3 flex flex-wrap items-end gap-x-6 gap-y-3">
           <div>
             <span className="irm-label">Periodo</span>
             <div className="flex flex-wrap items-center gap-2">
               <div className="irm-seg" role="group" aria-label="Año">
-                <button type="button" onClick={() => setDashYear(dashYear - 1)} aria-label="Año anterior">−</button>
+                <Button variant="ghost" type="button" onClick={() => setDashYear(dashYear - 1)} aria-label="Año anterior">−</Button>
                 <span className="px-3 flex items-center text-sm font-semibold tabular-nums border-r border-rule">{dashYear}</span>
-                <button type="button" onClick={() => setDashYear(dashYear + 1)} aria-label="Año siguiente">+</button>
+                <Button variant="ghost" type="button" onClick={() => setDashYear(dashYear + 1)} aria-label="Año siguiente">+</Button>
               </div>
               <div className="irm-seg" role="group" aria-label="Meses del periodo">
-                <button type="button" aria-pressed={isAllMonths} onClick={clearSelection}>Año completo</button>
+                <Button variant="ghost" className="!h-9 !px-2.5" type="button" aria-pressed={isAllMonths} onClick={clearSelection}>Año completo</Button>
                 {MONTHS.map((m, i) => {
                   const monthNum = i + 1;
                   const isActive = !isAllMonths && (selectedMonths?.includes(monthNum) ?? false);
                   return (
-                    <button key={m} type="button" aria-pressed={isActive} onClick={() => toggleMonth(monthNum)}>{m}</button>
+                    <Button variant="ghost" className="!h-9 !px-2.5" key={m} type="button" aria-pressed={isActive} onClick={() => toggleMonth(monthNum)}>{m}</Button>
                   );
                 })}
               </div>
@@ -348,60 +350,16 @@ const Dashboard = () => {
             <p className="text-muted-foreground mt-2">Registre materiales o elija otro periodo para ver los indicadores.</p>
             <div className="flex flex-wrap justify-center gap-3 mt-6">
               <Link to="/capture" className="irm-btn irm-btn-primary !min-h-[44px] px-6">Registrar materiales</Link>
-              {!isAllMonths && <button type="button" onClick={clearSelection} className="irm-btn irm-btn-secondary !min-h-[44px] px-6">Ver año completo</button>}
+              {!isAllMonths && <Button variant="ghost" type="button" onClick={clearSelection} className="irm-btn irm-btn-secondary !min-h-[44px] px-6">Ver año completo</Button>}
             </div>
           </section>
         ) : (
           <>
-            {/* Cifra protagonista y tendencia mensual */}
-            <section aria-label="Material reincorporado a la industria" className="irm-hero grid gap-x-10 gap-y-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] mb-5">
-              <div className="min-w-0">
-                <p className="irm-hero-label">Material reincorporado a la industria</p>
-                <p className="irm-hero-value mt-3">
-                  {dato(formatKPI("kg_netos", totals.kgNetos))}<span className="text-2xl font-medium text-foreground ml-2">kg</span>
-                </p>
-                <p className="text-base text-muted-foreground mt-2">
-                  de <span className="text-foreground font-semibold tabular-nums">{dato(formatKPI("kg_brutos", totals.kgBrutos))} kg</span> recuperados
-                </p>
-                {hasLoaded && totals.kgBrutos > 0 && (
-                  <div className="mt-5 max-w-[460px]">
-                    <div className="flex h-3 bg-secondary" role="img" aria-label={`Aprovechamiento ${pctNeto.toFixed(1)}% de la masa recuperada`}>
-                      <span className="bg-primary" style={{ width: `${pctNeto}%` }} />
-                    </div>
-                    <div className="flex justify-between text-sm mt-1.5">
-                      <span className="font-semibold">Aprovechamiento {pctNeto.toFixed(1)}%</span>
-                      <span className="text-muted-foreground">Merma {(100 - pctNeto).toFixed(1)}%</span>
-                    </div>
-                  </div>
-                )}
-                <dl className="grid grid-cols-3 gap-4 mt-6 max-w-[460px]">
-                  <div className="irm-hero-stat">
-                    <dd className="text-2xl font-semibold tabular-nums">{dato(totalConfirmedRecords.toLocaleString("es-MX"))}</dd>
-                    <dt className="text-[13px] text-muted-foreground">Operaciones</dt>
-                  </div>
-                  <div className="irm-hero-stat">
-                    <dd className="text-2xl font-semibold tabular-nums">{dato(String(distinctMaterialsCount))}</dd>
-                    <dt className="text-[13px] text-muted-foreground">Materiales</dt>
-                  </div>
-                  {totals.piezas > 0 && (
-                    <div className="irm-hero-stat">
-                      <dd className="text-2xl font-semibold tabular-nums">{totals.piezas.toLocaleString("es-MX")}</dd>
-                      <dt className="text-[13px] text-muted-foreground">Piezas (aparte)</dt>
-                    </div>
-                  )}
-                </dl>
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-base font-semibold mb-4">Material reincorporado por mes <span className="font-normal text-muted-foreground">· {dashYear} · kg</span></h2>
-                <MonthColumns data={allMonthsKgNetos} selected={selectedMonths} label={`Material reincorporado por mes en ${dashYear}`} unit="kg" height={190} />
-              </div>
-            </section>
-
             {/* Indicadores clave */}
-            <section aria-label="Indicadores clave" className={`grid gap-4 sm:grid-cols-2 mb-5 ${hasAnyAgua ? "xl:grid-cols-5 lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+            <section aria-label="Indicadores clave" className="irm-dashboard-kpis">
               <KpiCard
                 label="Valor económico" prefix="$" value={dato(formatKPI("economic_impact", totals.economicImpact))} unit="MXN"
-                detail={totals.preciosPendientes > 0 ? `${totals.preciosPendientes} operaciones sin precio` : "Cantidad × precio registrado"}
+                detail={totals.preciosPendientes > 0 ? `${totals.preciosPendientes} operaciones sin precio` : undefined}
                 icon={<Banknote size={22} />} colorVar="--kpi-value" series={allMonthsEconomic} selected={selectedMonths}
               />
               <KpiCard
@@ -425,8 +383,45 @@ const Dashboard = () => {
               />
             </section>
 
+            {/* Balance del periodo y tendencia anual en unidades reales */}
+            <div className="irm-dashboard-overview">
+              <section aria-label="Material reincorporado a la industria" className="irm-dashboard-balance">
+                <p className="irm-hero-label flex items-center gap-2"><Recycle size={18} />Material reincorporado</p>
+                <p className="text-xs text-muted-foreground mt-2">{periodLabel}</p>
+                <p className="irm-hero-value mt-4">{dato(formatKPI("kg_netos", totals.kgNetos))}</p>
+                <p className="text-sm text-muted-foreground mt-1">kg netos estimados</p>
+                <div className="flex items-baseline justify-between gap-3 mt-5 text-sm">
+                  <span className="text-muted-foreground">Material recuperado</span>
+                  <span className="font-semibold tabular-nums">{dato(formatKPI("kg_brutos", totals.kgBrutos))} kg</span>
+                </div>
+                {hasLoaded && totals.kgBrutos > 0 && (
+                  <div className="mt-4">
+                    <div className="flex justify-between gap-3 text-sm mb-2">
+                      <span>Aprovechamiento</span><span className="text-primary font-semibold tabular-nums">{pctNeto.toFixed(1)}%</span>
+                    </div>
+                    <div className="flex h-2 bg-secondary" role="img" aria-label={`Aprovechamiento ${pctNeto.toFixed(1)}% de la masa recuperada`}>
+                      <span className="bg-primary" style={{ width: `${pctNeto}%` }} />
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2">Merma estimada: {(100 - pctNeto).toFixed(1)}%</p>
+                  </div>
+                )}
+                <dl className="flex flex-wrap gap-x-6 gap-y-3 border-t border-rule pt-4 mt-5">
+                  <div><dd className="text-xl font-semibold tabular-nums">{dato(totalConfirmedRecords.toLocaleString("es-MX"))}</dd><dt className="text-xs text-muted-foreground">Operaciones</dt></div>
+                  <div><dd className="text-xl font-semibold tabular-nums">{dato(String(distinctMaterialsCount))}</dd><dt className="text-xs text-muted-foreground">Materiales</dt></div>
+                  {totals.piezas > 0 && <div><dd className="text-xl font-semibold tabular-nums">{totals.piezas.toLocaleString("es-MX")}</dd><dt className="text-xs text-muted-foreground">Piezas · aparte</dt></div>}
+                </dl>
+              </section>
+              <section className="irm-panel min-w-0" aria-labelledby="graf-tendencia">
+                <div className="irm-panel-head">
+                  <h2 id="graf-tendencia" className="irm-panel-title flex items-center gap-2"><Activity size={18} className="text-primary" />Tendencia de reincorporación</h2>
+                  <span className="text-xs text-muted-foreground">{dashYear} · kg netos</span>
+                </div>
+                <MonthlyTrend data={allMonthsKgNetos} selected={selectedMonths} label={`Material reincorporado por mes en ${dashYear}`} unit="kg netos" />
+              </section>
+            </div>
+
             {/* Gráficas */}
-            <div className="grid gap-4 lg:grid-cols-2 mb-5 items-start">
+            <div className="grid gap-4 lg:grid-cols-2 mb-5 items-stretch">
               <section aria-labelledby="graf-materiales" className="irm-panel min-w-0">
                 <div className="irm-panel-head">
                   <h2 id="graf-materiales" className="irm-panel-title">Materiales con mayor recuperación</h2>
@@ -472,13 +467,13 @@ const Dashboard = () => {
                     </label>
                   )}
                   {canExport && (
-                    <button onClick={exportCSV} disabled={exporting} className="irm-btn irm-btn-secondary irm-btn-sm">
+                    <Button variant="ghost" onClick={exportCSV} disabled={exporting} className="irm-btn irm-btn-secondary irm-btn-sm">
                       {exporting ? "Exportando…" : "Exportar CSV"}
-                    </button>
+                    </Button>
                   )}
-                  <button type="button" aria-expanded={verDetalle} onClick={() => setVerDetalle(v => !v)} className="irm-btn irm-btn-secondary irm-btn-sm">
+                  <Button variant="ghost" type="button" aria-expanded={verDetalle} onClick={() => setVerDetalle(v => !v)} className="irm-btn irm-btn-secondary irm-btn-sm">
                     {verDetalle ? "Ocultar tabla" : "Ver tabla completa"}
-                  </button>
+                  </Button>
                 </div>
               </div>
               {verDetalle && (
@@ -489,9 +484,9 @@ const Dashboard = () => {
                     {columnas.map(col => (
                       <th key={col.label} className={col.num ? "num" : ""} aria-sort={col.key && sortCol === col.key ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
                         {col.key ? (
-                          <button type="button" onClick={() => toggleSort(col.key)} className="uppercase font-semibold tracking-[0.04em] hover:text-foreground">
+                          <Button variant="ghost" type="button" onClick={() => toggleSort(col.key)} className="uppercase font-semibold tracking-[0.04em] hover:text-foreground">
                             {col.label}{sortCol === col.key ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
-                          </button>
+                          </Button>
                         ) : col.label}
                       </th>
                     ))}
