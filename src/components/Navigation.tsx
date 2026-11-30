@@ -35,10 +35,10 @@ const Navigation = (_props: NavigationProps) => {
     <>
       {/* Cabecera compacta: marca y cuenta */}
       <div className="bg-card border-b border-border no-print">
-        <div className="irm-page !pb-0 h-14 flex items-center justify-between gap-4">
+        <div className="irm-page !pb-0 h-[76px] flex items-center justify-between gap-3">
           <Link to="/dashboard" className="flex items-center gap-3 min-w-0" aria-label="IRM Circular Intelligence, ir al Dashboard">
-            <img src={logoIRM} alt="IRM" className="h-10 w-auto object-contain shrink-0" />
-            <span className="hidden sm:block pl-3 border-l border-border text-[13px] font-medium text-muted-foreground leading-tight">
+            <img src={logoIRM} alt="IRM Circular Intelligence" className="h-12 sm:h-16 w-auto object-contain shrink-0" />
+            <span className="hidden lg:block pl-3 border-l border-border text-[13px] font-medium text-muted-foreground leading-tight">
               Circular Intelligence
             </span>
           </Link>
@@ -46,9 +46,9 @@ const Navigation = (_props: NavigationProps) => {
             <img
               src={logoAC}
               alt="Asociación de Recicladores del Estado de Querétaro A.C."
-              className="hidden md:block h-9 w-auto object-contain"
+              className="h-12 sm:h-16 w-auto object-contain shrink-0"
             />
-            <div className="hidden sm:flex flex-col items-end leading-tight min-w-0 pl-3 md:border-l border-border">
+            <div className="hidden md:flex flex-col items-end leading-tight min-w-0 pl-3 border-l border-border">
               <span className="text-[13px] font-medium truncate max-w-[220px]">{user?.email ?? "Usuario"}</span>
               <span className="text-xs text-muted-foreground">{roleLabel}</span>
             </div>
@@ -118,7 +118,7 @@ const Navigation = (_props: NavigationProps) => {
                   </li>
                 );
               })}
-              <li className="sm:hidden pt-2 mt-1 border-t border-nav-foreground/15 text-xs text-nav-foreground/70 pl-3">
+              <li className="pt-2 mt-1 border-t border-nav-foreground/15 text-xs text-nav-foreground/70 pl-3">
                 {user?.email} · {roleLabel}
               </li>
             </ul>

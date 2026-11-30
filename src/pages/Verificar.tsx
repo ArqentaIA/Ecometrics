@@ -60,12 +60,12 @@ const Verificar = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <header className="bg-card border-b border-border">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-[76px] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <img src={logoImrGris} alt="IRM" className="h-10 w-auto object-contain" />
+            <img src={logoImrGris} alt="IRM Circular Intelligence" className="h-12 sm:h-16 w-auto object-contain" />
             <span className="hidden sm:block pl-3 border-l border-border text-[13px] font-medium text-muted-foreground">Circular Intelligence</span>
           </div>
-          <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-9 w-auto object-contain" />
+          <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-12 sm:h-16 w-auto object-contain" />
         </div>
       </header>
       <div className="h-1.5 bg-nav" />

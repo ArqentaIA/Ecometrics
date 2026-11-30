@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import { useNavigate } from "react-router-dom";
 import logoImr from "@/assets/logo-imr.png";
+import logoAC from "@/assets/logo-ac-recicladores.png";
 
 const Login = () => {
   const { login } = useEcoMetrics();
@@ -31,7 +32,10 @@ const Login = () => {
       <main className="flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-[400px]">
           <div className="irm-panel p-7">
-            <img src={logoImr} alt="IRM Circular Intelligence" className="h-16 w-auto object-contain mb-5" />
+            <div className="flex items-center justify-between gap-4 mb-5">
+              <img src={logoImr} alt="IRM Circular Intelligence" className="h-20 w-auto object-contain" />
+              <img src={logoAC} alt="Asociación de Recicladores del Estado de Querétaro A.C." className="h-20 w-auto object-contain" />
+            </div>
             <h1 className="text-[26px] leading-tight font-semibold">Acceso a la plataforma</h1>
             <p className="text-sm text-muted-foreground mt-1 mb-6">IRM Circular Intelligence</p>
 
