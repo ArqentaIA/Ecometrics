@@ -10,3 +10,4 @@ Alcance: solo datos. Sin rediseño, sin Tracking (apartado 12 omitido).
 - [ ] Reportes: vista previa ≠ emisión, hash canónico completo, verificación en 3 niveles
 - [ ] Pruebas automáticas de los casos de aceptación
 - [ ] Importación Excel/CSV (apartado 8): en espera de respuesta del usuario; sigue deshabilitada
+- [ ] Exportar (CSV/PDF/reporte) solo para administrador
