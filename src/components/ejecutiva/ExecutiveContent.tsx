@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Banknote, CalendarCheck, ClipboardCheck, Cloud, Layers, Recycle, Scale } from "lucide-react";
 import {
   MONTHS_SHORT, buildHeadline, formatCo2, periodLabel, variation,
   type ExecutiveSummary, type SectionKey,
@@ -49,14 +48,11 @@ const Variation = ({ current, previous, prevLabel }: { current: number; previous
   );
 };
 
-const Kpi = ({ label, value, unit, detail, children, colorVar, icon, print }: {
-  label: string; value: string; unit: string; detail?: string; children?: ReactNode; colorVar: string; icon: ReactNode; print?: boolean;
+const Kpi = ({ label, value, unit, detail, children, colorVar, print }: {
+  label: string; value: string; unit: string; detail?: string; children?: ReactNode; colorVar: string; print?: boolean;
 }) => (
   <article className="ej-kpi" style={{ ["--k" as string]: `var(${colorVar})` }}>
-    <div className="flex items-center gap-2.5">
-      <span className="ej-kpi-icon" aria-hidden="true">{icon}</span>
-      <h3 className="ej-kpi-label">{label}</h3>
-    </div>
+    <h3 className="ej-kpi-label">{label}</h3>
     <p className="ej-kpi-value mt-3" style={print ? { fontSize: 23 } : undefined}>
       {value}{unit && <span className="irm-unit">{unit}</span>}
     </p>
@@ -94,10 +90,10 @@ const ExecutiveContent = ({ summary: s, clienteNombre, sections, conclusionText,
             <p className="ej-hero-eyebrow"><span aria-hidden="true">1 · </span><span id="ej-sec-1" role="heading" aria-level={2}>Resultado principal</span></p>
             <p className={`${print ? "text-[19px]" : "text-xl sm:text-2xl"} font-semibold leading-snug mt-2.5`}>{buildHeadline(s, clienteNombre)}</p>
             <ul className="flex flex-wrap gap-2 mt-4">
-              <li className="ej-chip"><ClipboardCheck size={13} aria-hidden="true" />{t.operaciones} {t.operaciones === 1 ? "operación confirmada" : "operaciones confirmadas"}</li>
-              <li className="ej-chip"><Layers size={13} aria-hidden="true" />{s.materiales.length} {s.materiales.length === 1 ? "material" : "materiales"}</li>
+              <li className="ej-chip">{t.operaciones} {t.operaciones === 1 ? "operación confirmada" : "operaciones confirmadas"}</li>
+              <li className="ej-chip">{s.materiales.length} {s.materiales.length === 1 ? "material" : "materiales"}</li>
               {s.ultimaOperacion && (
-                <li className="ej-chip"><CalendarCheck size={13} aria-hidden="true" />Última operación registrada: {new Date(s.ultimaOperacion).toLocaleDateString("es-MX", { day: "2-digit", month: "long", year: "numeric" })}</li>
+                <li className="ej-chip">Última operación registrada: {new Date(s.ultimaOperacion).toLocaleDateString("es-MX", { day: "2-digit", month: "long", year: "numeric" })}</li>
               )}
             </ul>
           </div>
@@ -107,19 +103,19 @@ const ExecutiveContent = ({ summary: s, clienteNombre, sections, conclusionText,
       {show("indicadores") && (
         <Section n={2} title="Resultados prioritarios" note={`Comparado con ${prevLabel}`}>
           <div className={`grid gap-3 ${print ? "grid-cols-4" : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"}`}>
-            <Kpi print={print} colorVar="--kpi-materials" icon={<Scale size={17} />} label="Material gestionado" value={n0(t.kgBrutos)} unit="kg"
+            <Kpi print={print} colorVar="--kpi-materials" label="Material gestionado" value={n0(t.kgBrutos)} unit="kg"
               detail={t.piezas > 0 ? `Además ${n0(t.piezas)} piezas, que no suman kg` : "Peso registrado en báscula"}>
               <Variation current={t.kgBrutos} previous={s.prev?.kgBrutos ?? null} prevLabel={prevLabel} />
             </Kpi>
-            <Kpi print={print} colorVar="--kpi-trees" icon={<Recycle size={17} />} label="Recuperación calculada" value={n0(t.kgNetos)} unit="kg"
+            <Kpi print={print} colorVar="--kpi-trees" label="Recuperación calculada" value={n0(t.kgNetos)} unit="kg"
               detail={t.rendimiento !== null ? `${(t.rendimiento * 100).toLocaleString("es-MX", { maximumFractionDigits: 1 })} % del peso recibido` : "Sin rendimiento aplicable"}>
               <Variation current={t.kgNetos} previous={s.prev?.kgNetos ?? null} prevLabel={prevLabel} />
             </Kpi>
-            <Kpi print={print} colorVar="--kpi-co2" icon={<Cloud size={17} />} label="CO₂e evitado (estimado)" value={s.has.co2 ? co2.value : "—"} unit={s.has.co2 ? co2.unit : ""}
+            <Kpi print={print} colorVar="--kpi-co2" label="CO₂e evitado (estimado)" value={s.has.co2 ? co2.value : "—"} unit={s.has.co2 ? co2.unit : ""}
               detail={s.has.co2 ? "Estimación con factores EPA WARM v16" : "Sin factor ambiental aplicable"}>
               {s.has.co2 && <Variation current={t.co2} previous={s.prev?.co2 ?? null} prevLabel={prevLabel} />}
             </Kpi>
-            <Kpi print={print} colorVar="--kpi-cost" icon={<Banknote size={17} />} label="Valor económico registrado" value={money(t.economicImpact)} unit="MXN"
+            <Kpi print={print} colorVar="--kpi-cost" label="Valor económico registrado" value={money(t.economicImpact)} unit="MXN"
               detail="Cantidad × precio registrado en cada operación">
               <Variation current={t.economicImpact} previous={s.prev?.economicImpact ?? null} prevLabel={prevLabel} />
             </Kpi>

@@ -859,15 +859,10 @@ tr.material-tint td { border-bottom-color: hsl(var(--material-accent) / 0.15); }
     border-top: 3px solid hsl(var(--k));
     background: linear-gradient(180deg, hsl(var(--k) / 0.09), hsl(var(--card)) 75%);
   }
-  .ej-kpi-icon {
-    @apply inline-flex items-center justify-center flex-none;
-    width: 30px; height: 30px; border-radius: 8px;
-    background: hsl(var(--k) / 0.14); color: hsl(var(--k));
-  }
   .ej-kpi-label {
     @apply text-[11px] font-bold uppercase leading-tight;
-    letter-spacing: 0.07em;
-    color: hsl(var(--muted-foreground));
+    letter-spacing: 0.1em;
+    color: hsl(var(--k));
   }
   .ej-kpi-value {
     font-size: clamp(24px, 2.4vw, 32px);
