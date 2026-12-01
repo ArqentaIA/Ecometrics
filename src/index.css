@@ -801,3 +801,109 @@
 tr.material-tint:hover { background-color: hsl(var(--material-surface)); }
 .material-number { background-color: hsl(var(--material-accent)); color: hsl(var(--primary-foreground)); }
 tr.material-tint td { border-bottom-color: hsl(var(--material-accent) / 0.15); }
+
+/* ============ Vista ejecutiva y su reporte ============ */
+@layer components {
+  .ej-section {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: 12px;
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  .ej-section-head {
+    @apply flex flex-wrap items-center justify-between gap-3 px-5 py-3;
+    border-bottom: 1px solid hsl(var(--border));
+    background: linear-gradient(90deg, hsl(var(--primary) / 0.12), hsl(var(--primary) / 0.02) 70%);
+  }
+  .ej-section-num {
+    @apply inline-flex items-center justify-center text-xs font-bold flex-none;
+    width: 26px; height: 26px; border-radius: 999px;
+    background: hsl(var(--nav)); color: hsl(var(--nav-foreground));
+  }
+  .ej-section-title {
+    @apply text-[13px] font-bold uppercase;
+    letter-spacing: 0.1em;
+    color: hsl(var(--nav));
+  }
+  .ej-hero {
+    position: relative;
+    border-radius: 12px;
+    padding: 24px 26px;
+    color: hsl(var(--nav-foreground));
+    background: linear-gradient(135deg, hsl(var(--nav)) 0%, hsl(var(--filter-bar)) 55%, hsl(var(--primary) / 0.9) 130%);
+    box-shadow: var(--shadow-card-hover);
+    overflow: hidden;
+  }
+  .ej-hero::after {
+    content: '';
+    position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 999px;
+    background: hsl(var(--nav-foreground) / 0.07);
+  }
+  .ej-hero-eyebrow {
+    @apply text-[11px] font-bold uppercase;
+    letter-spacing: 0.16em;
+    color: hsl(var(--nav-foreground) / 0.75);
+  }
+  .ej-chip {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium;
+    border-radius: 999px;
+    background: hsl(var(--nav-foreground) / 0.14);
+    border: 1px solid hsl(var(--nav-foreground) / 0.22);
+  }
+  .ej-kpi {
+    @apply min-w-0;
+    border-radius: 10px;
+    padding: 16px;
+    border: 1px solid hsl(var(--k) / 0.28);
+    border-top: 3px solid hsl(var(--k));
+    background: linear-gradient(180deg, hsl(var(--k) / 0.09), hsl(var(--card)) 75%);
+  }
+  .ej-kpi-icon {
+    @apply inline-flex items-center justify-center flex-none;
+    width: 30px; height: 30px; border-radius: 8px;
+    background: hsl(var(--k) / 0.14); color: hsl(var(--k));
+  }
+  .ej-kpi-label {
+    @apply text-[11px] font-bold uppercase leading-tight;
+    letter-spacing: 0.07em;
+    color: hsl(var(--muted-foreground));
+  }
+  .ej-kpi-value {
+    font-size: clamp(24px, 2.4vw, 32px);
+    line-height: 1.1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--k));
+    overflow-wrap: anywhere;
+  }
+  .ej-bar {
+    border-radius: 4px 4px 0 0;
+    background: linear-gradient(180deg, hsl(var(--primary)), hsl(var(--nav)));
+  }
+  .ej-quote {
+    border-left: 4px solid hsl(var(--primary));
+    background: hsl(var(--success-surface));
+    border-radius: 0 10px 10px 0;
+    padding: 16px 20px;
+  }
+  .ej-table { @apply w-full text-sm; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .ej-table thead th {
+    @apply px-3 py-2.5 text-left text-[11px] font-bold uppercase whitespace-nowrap;
+    letter-spacing: 0.05em;
+    background: hsl(var(--nav)); color: hsl(var(--nav-foreground));
+  }
+  .ej-table td { @apply px-3 py-2.5 align-middle; }
+  .ej-table .num { text-align: right; }
+  .ej-table tfoot td {
+    @apply font-bold;
+    background: hsl(var(--success-surface));
+    border-top: 2px solid hsl(var(--nav));
+  }
+  .ej-seal {
+    border-radius: 12px;
+    border: 1px solid hsl(var(--primary) / 0.35);
+    background: linear-gradient(180deg, hsl(var(--success-surface)), hsl(var(--card)));
+  }
+  .ej-seal-pending { border-style: dashed; }
+}
