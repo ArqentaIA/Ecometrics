@@ -144,12 +144,12 @@ export function useDashboardFilter() {
   // Totales del año completo (no dependen del filtro de meses)
   const yearTotals: Totales = useMemo(() => aggregate(enrichedCaptures), [enrichedCaptures]);
 
-  // Fecha de la última operación registrada (distinta de la hora de consulta)
+  // Fecha de la última operación del filtro activo (cliente y meses), distinta de la hora de consulta
   const lastOperationAt: Date | null = useMemo(() => {
     let max = 0;
-    rawCaptures.forEach(c => { const t = Date.parse(c.created_at); if (t > max) max = t; });
+    filteredCaptures.forEach(c => { const t = Date.parse(c.facts.created_at); if (t > max) max = t; });
     return max ? new Date(max) : null;
-  }, [rawCaptures]);
+  }, [filteredCaptures]);
 
   // Summary counters
   const distinctMaterialsCount = useMemo(() =>

@@ -14,6 +14,7 @@ const Verificar = () => {
   const [error, setError] = useState("");
   // null = no comprobable (reporte anterior sin contenido guardado) · true/false = resultado de recomputar el hash
   const [datosIntegros, setDatosIntegros] = useState<boolean | null>(null);
+  const [integridadFallo, setIntegridadFallo] = useState(false);
 
   const verify = async (folio: string) => {
     if (!folio.trim()) return;
@@ -21,6 +22,7 @@ const Verificar = () => {
     setError("");
     setResult(null);
     setDatosIntegros(null);
+    setIntegridadFallo(false);
     try {
       const { data, error: err } = await supabase
         .rpc("verify_report_by_folio", { _folio: folio.trim() });
@@ -31,9 +33,11 @@ const Verificar = () => {
         return;
       }
       // Nivel 2: el servidor recalcula el SHA-256 del contenido guardado y lo compara con el hash registrado
-      const { data: integ } = await (supabase.rpc as any)("verify_report_integrity", { _folio: folio.trim() });
+      const { data: integ, error: integErr } = await (supabase.rpc as any)("verify_report_integrity", { _folio: folio.trim() });
       const i = Array.isArray(integ) ? integ[0] : integ;
       setDatosIntegros(i && i.contenido_disponible ? i.datos_integros === true : null);
+      // Sin respuesta del servidor no se puede afirmar que el reporte sea de una versión anterior
+      setIntegridadFallo(!!integErr || !i);
       setResult(record);
     } catch (e: any) {
       setError(e.message ?? "Error al verificar");
@@ -132,7 +136,9 @@ const Verificar = () => {
                       <span className="text-xl">ℹ</span>
                       <div>
                         <p className="font-bold text-sm text-amber-800">Integridad de datos no comprobable</p>
-                        <p className="text-[11px] text-amber-800">Reporte emitido con una versión anterior que no guardaba su contenido. Solo se confirma la existencia del folio.</p>
+                        <p className="text-[11px] text-amber-800">{integridadFallo
+                          ? "No se pudo consultar la integridad en este momento. Intente de nuevo; por ahora solo se confirma la existencia del folio."
+                          : "Reporte emitido con una versión anterior que no guardaba su contenido. Solo se confirma la existencia del folio."}</p>
                       </div>
                     </div>
                   )}

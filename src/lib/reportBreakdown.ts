@@ -60,18 +60,18 @@ export function toBreakdownRows(
 /** Agrupa cliente → (material, mes). */
 export function buildBreakdownGroups(rows: BreakdownRow[]): BreakdownGroupView[] {
   const groups = new Map<string, BreakdownGroupView>();
-  const agg = new Map<string, { g: string; row: BreakdownRow; kg: number; netos: number; co2: number; energia: number; agua: number; arboles: number; economic: number }>();
+  const agg = new Map<string, { g: string; row: BreakdownRow; kg: number; netos: number; co2: number; energia: number; agua: number; arboles: number; economic: number; has: { co2: boolean; energia: boolean; agua: boolean; arboles: boolean } }>();
 
   rows.forEach(r => {
     const key = `${r.clienteNombre}||${r.materialCode}||${r.month}`;
     const valid = r.kpis.impacto_valido;
-    const item = agg.get(key) ?? { g: r.clienteNombre, row: r, kg: 0, netos: 0, co2: 0, energia: 0, agua: 0, arboles: 0, economic: 0 };
+    const item = agg.get(key) ?? { g: r.clienteNombre, row: r, kg: 0, netos: 0, co2: 0, energia: 0, agua: 0, arboles: 0, economic: 0, has: { co2: false, energia: false, agua: false, arboles: false } };
     item.kg += r.kgBrutos;
     item.netos += r.kpis.kg_netos;
-    if (valid && r.kpis.uses_co2) item.co2 += r.kpis.co2;
-    if (valid && r.kpis.uses_energia) item.energia += r.kpis.energia;
-    if (valid && r.kpis.uses_agua) item.agua += r.kpis.agua;
-    if (valid && r.kpis.uses_arboles) item.arboles += r.kpis.arboles;
+    if (valid && r.kpis.uses_co2) { item.co2 += r.kpis.co2; item.has.co2 = true; }
+    if (valid && r.kpis.uses_energia) { item.energia += r.kpis.energia; item.has.energia = true; }
+    if (valid && r.kpis.uses_agua) { item.agua += r.kpis.agua; item.has.agua = true; }
+    if (valid && r.kpis.uses_arboles) { item.arboles += r.kpis.arboles; item.has.arboles = true; }
     item.economic += r.kpis.economic_impact;
     agg.set(key, item);
   });
@@ -85,7 +85,6 @@ export function buildBreakdownGroups(rows: BreakdownRow[]): BreakdownGroupView[]
     .forEach(item => {
       const r = item.row;
       const porPieza = esPorPieza(r.material);
-      const valid = r.kpis.impacto_valido;
       let g = groups.get(item.g);
       if (!g) {
         g = { clienteNombre: item.g, rows: [], totals: { kgBrutos: 0, piezas: 0, kgNetos: 0, co2: 0, energia: 0, agua: 0, arboles: 0, economic: 0 } };
@@ -98,10 +97,11 @@ export function buildBreakdownGroups(rows: BreakdownRow[]): BreakdownGroupView[]
         month: r.month,
         kgBrutos: item.kg,
         kgNetos: porPieza ? null : item.netos,
-        co2: valid && r.kpis.uses_co2 ? item.co2 : null,
-        energia: valid && r.kpis.uses_energia ? item.energia : null,
-        agua: valid && r.kpis.uses_agua ? item.agua : null,
-        arboles: valid && r.kpis.uses_arboles ? item.arboles : null,
+        // Se muestra la cifra si alguna operación del grupo la calculó, no según la primera fila
+        co2: item.has.co2 ? item.co2 : null,
+        energia: item.has.energia ? item.energia : null,
+        agua: item.has.agua ? item.agua : null,
+        arboles: item.has.arboles ? item.arboles : null,
         economic: item.economic,
       });
       g.totals.kgBrutos += porPieza ? 0 : item.kg;

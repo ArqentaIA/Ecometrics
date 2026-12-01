@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchYearRange, yearOptions } from "@/lib/capturesRepo";
 import { useEcoMetrics } from "@/context/EcoMetricsContext";
 import {
-  useRegistrosStore, estadoDe, totalesConfirmados, idsPosiblesDuplicados,
+  useRegistrosStore, estadoDe, idsPosiblesDuplicados,
   type EstadoRegistro,
 } from "@/stores/useRegistrosStore";
 import { useClientes } from "@/hooks/useClientes";
@@ -76,8 +76,6 @@ const Registros = () => {
     }
   }, [user, catalog, dashYear, isGlobalRole, cargarRegistros]);
 
-  // Total del periodo: todas las operaciones confirmadas del año, sin importar cuántas filas se muestren
-  const kpis = useMemo(() => totalesConfirmados(operaciones), [operaciones]);
   // Coincidencias con búsqueda, mes y cliente, en cualquier estado: de aquí salen los conteos de las pestañas
   const coincidentes = useMemo(() => {
     const texto = q.trim().toLowerCase();
@@ -92,6 +90,10 @@ const Registros = () => {
   }, [operaciones, mes, cliente, q, nombreCliente]);
   const capturasDetalle = useMemo(() => coincidentes.filter(o => estadoDe(o.facts) === "confirmado"), [coincidentes]);
   const totalesDetalle = useMemo(() => aggregate(capturasDetalle), [capturasDetalle]);
+  // Las cifras superiores usan las mismas operaciones confirmadas que la tabla y el CSV (mes, cliente y búsqueda),
+  // sin depender de la página mostrada
+  const kpis = totalesDetalle;
+  const hayFiltro = !!mes || !!cliente || !!q.trim();
   const materialesDetalle = useMemo(() => buildMaterialEntries(capturasDetalle, catalog, versionedFactors), [capturasDetalle, catalog, versionedFactors]);
   const conteo = useMemo(() => {
     const c: Record<EstadoRegistro, number> = { confirmado: 0, pendiente: 0, anulado: 0 };
@@ -191,7 +193,7 @@ const Registros = () => {
           <div>
             <h1 className="text-xl font-bold text-foreground font-[var(--font-heading)]">Registros</h1>
             <p className="text-sm text-muted-foreground">
-              Total del periodo {dashYear}: {loaded ? `${kpis.operaciones} operaciones confirmadas` : "cargando…"} · Alcance: {isGlobalRole ? "todos los usuarios visibles" : "mis capturas"}
+              {hayFiltro ? `Con los filtros elegidos (${dashYear})` : `Total del periodo ${dashYear}`}: {loaded ? `${kpis.operaciones} operaciones confirmadas` : "cargando…"} · Alcance: {isGlobalRole ? "todos los usuarios visibles" : "mis capturas"}
             </p>
             <p className="text-xs text-muted-foreground">
               {lastQueryAt ? `Última consulta: ${lastQueryAt.toLocaleString("es-MX")}` : "Sin consulta completada"}

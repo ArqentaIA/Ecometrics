@@ -119,10 +119,9 @@ const ReportModal = ({
     [baseRows, fCliente, fMaterial, fMes]
   );
 
-  // Un cliente heredado que no tiene operaciones en este alcance no debe dejar el reporte vacío sin explicación
-  useEffect(() => {
-    if (rowsLoaded && !rowsLoading && fCliente !== ALL && !clienteOptions.some(c => c[0] === fCliente)) setFCliente(ALL);
-  }, [rowsLoaded, rowsLoading, fCliente, clienteOptions]);
+  // Un cliente elegido sin operaciones en este alcance se conserva y se avisa:
+  // el reporte nunca cambia por su cuenta a «Todos los clientes».
+  const clienteSinOperaciones = rowsLoaded && !rowsLoading && fCliente !== ALL && !clienteOptions.some(c => c[0] === fCliente);
 
   const filtersActive = fCliente !== ALL || fMaterial !== ALL || fMes !== ALL;
   const useBreakdown = rowsLoaded;
@@ -307,6 +306,7 @@ const ReportModal = ({
                     className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
                   >
                     <option value={ALL}>Todos los clientes</option>
+                    {clienteSinOperaciones && <option value={fCliente}>Cliente elegido (sin operaciones)</option>}
                     {clienteOptions.map(([id, nombre]) => (
                       <option key={id} value={id}>{nombre}</option>
                     ))}
@@ -350,11 +350,16 @@ const ReportModal = ({
               </span>
             </div>
 
+            {clienteSinOperaciones && (
+              <p role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                El cliente elegido no tiene operaciones confirmadas en este periodo. Elija otro cliente, otro año o «Todos los clientes» para preparar el reporte.
+              </p>
+            )}
             <div className="flex justify-end gap-3">
               <button onClick={onClose} className="win-btn-standard text-sm">Cancelar</button>
               <button
                 onClick={handlePrimary}
-                disabled={generating || !rowsLoaded || rowsLoading}
+                disabled={generating || !rowsLoaded || rowsLoading || clienteSinOperaciones}
                 className="win-btn-standard text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
               >
                 {!rowsLoaded || rowsLoading ? "Cargando datos…" : "Ver vista previa"}

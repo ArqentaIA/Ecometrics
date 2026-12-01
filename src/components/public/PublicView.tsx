@@ -241,7 +241,7 @@ export const PublicContent = ({ token, mode, initialKpis }: { token: string; mod
       <section className="max-w-7xl mx-auto px-5 mb-7 mt-4">
         <h2 className="font-heading text-lg font-bold tracking-tight mb-1">📊 Indicadores Clave de Impacto</h2>
         <p className="text-[10px] text-muted-foreground italic mb-3">
-          Indicadores consolidados de capturas confirmadas ({periodLabel}). Base de cálculo: kg netos.
+          Indicadores consolidados de capturas confirmadas ({periodLabel}). Indicadores ambientales: kg netos estimados × factor. Valor económico: cantidad registrada × precio.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {(mode === "full" || visible.has("trees")) && (

@@ -290,7 +290,7 @@ const EconomicImpactCard = ({
       {topMaterials.length > 0 && (
         <div className="mt-3 pt-3 border-t" style={{ borderColor: "hsl(var(--border))" }}>
           <p className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider mb-2">
-            Valor económico reincorporado a la industria
+            Valor económico registrado por material
           </p>
           <div className="space-y-1.5">
             {topMaterials.slice(0, 3).map(mat => (

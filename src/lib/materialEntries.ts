@@ -12,6 +12,10 @@ export interface AggregatedEntry {
   proveedor?: string;
   confirmed_at?: string;
   operaciones?: number;
+  /** Cantidad de las operaciones que sí tienen precio (0 es un precio; sin precio no cuenta) */
+  cantidadConPrecio?: number;
+  /** Operaciones del material con impacto ambiental pendiente */
+  operacionesPendientes?: number;
 }
 
 /** Material reconstruido desde la operación cuando ya no está en el catálogo activo. */
@@ -49,7 +53,10 @@ export function buildMaterialEntries(
     const kgBrutos = sum(c => c.calc.kgBrutos);
     const kgNetos = sum(c => c.calc.kgNetos);
     const last = list[0].facts;
-    const pendiente = list.some(c => c.facts.impacto_pendiente);
+    // Solo es «pendiente» el material cuyas operaciones están TODAS pendientes:
+    // una operación pendiente no oculta el impacto ya calculado de las demás.
+    const pendientes = list.filter(c => c.facts.impacto_pendiente).length;
+    const pendiente = pendientes === list.length;
     return {
       material: { ...m, unidad: last.unidad },
       kg: sum(c => c.facts.cantidad),
@@ -58,6 +65,8 @@ export function buildMaterialEntries(
       proveedor: list.find(c => c.facts.proveedor)?.facts.proveedor ?? undefined,
       confirmed_at: list.map(c => c.facts.confirmed_at ?? c.facts.created_at).sort().pop(),
       operaciones: list.length,
+      cantidadConPrecio: sum(c => (c.calc.estadoPrecio === "pendiente" ? 0 : c.facts.cantidad)),
+      operacionesPendientes: pendientes,
       kpis: {
         kg_netos: kgNetos,
         yield_applied: kgBrutos > 0 ? kgNetos / kgBrutos : 0,

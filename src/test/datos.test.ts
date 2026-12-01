@@ -10,6 +10,7 @@ import { estadoDe, totalesConfirmados } from "@/stores/useRegistrosStore";
 import { homePathForRole } from "@/hooks/useUserRole";
 import { yearOptions } from "@/lib/capturesRepo";
 import { capturesFromReportContent } from "@/lib/reportBreakdown";
+import { buildMaterialEntries } from "@/lib/materialEntries";
 
 const fact = (over: Partial<CaptureFacts> = {}): CaptureFacts => ({
   id: "op-1", user_id: "u1", cliente_id: "c1", material_code: "A. MUERTO", material_name: "Archivo muerto", family: "papel",
@@ -262,5 +263,33 @@ describe("flujos: inicio por rol, años y reapertura de reportes", () => {
     expect(b.arboles).toBe(a.arboles);
     expect(b.preciosPendientes).toBe(a.preciosPendientes);
     expect(reabiertas.find(c => c.facts.id === "op-3")?.facts.cliente_id).toBeNull();
+  });
+});
+
+describe("agrupación por material", () => {
+  it("una operación pendiente no oculta el impacto calculado de las demás", () => {
+    const ops = calculateCaptures([
+      fact({ id: "a", cantidad: 100, yield_applied: 1, factor_co2: 2 }),
+      fact({ id: "b", cantidad: 50, impacto_pendiente: true }),
+    ]);
+    const [e] = buildMaterialEntries(ops, [material()], {}, false);
+    expect(e.kpis.impacto_valido).toBe(true);
+    expect(e.kpis.co2).toBe(200);
+    expect(e.operacionesPendientes).toBe(1);
+    const todas = buildMaterialEntries(calculateCaptures([fact({ impacto_pendiente: true })]), [material()], {}, false);
+    expect(todas[0].kpis.impacto_valido).toBe(false);
+  });
+
+  it("el precio medio solo considera operaciones con precio; $0 es un precio", () => {
+    const ops = calculateCaptures([
+      fact({ id: "a", cantidad: 100, precio: 3 }),
+      fact({ id: "b", cantidad: 100, precio: null }),
+      fact({ id: "c", cantidad: 100, precio: 0 }),
+    ]);
+    const [e] = buildMaterialEntries(ops, [material()], {}, false);
+    expect(e.cantidadConPrecio).toBe(200);
+    expect(e.kpis.economic_impact / (e.cantidadConPrecio as number)).toBe(1.5);
+    const sinPrecio = buildMaterialEntries(calculateCaptures([fact({ precio: null })]), [material()], {}, false);
+    expect(sinPrecio[0].cantidadConPrecio).toBe(0);
   });
 });

@@ -133,15 +133,16 @@ export default function MaterialDetailTable({ materialEntries, confirmedCaptures
           if (isBattery || !impactoValido || !usesFlag) return "";
           return value.toFixed(4);
         };
-        // Precio medio ponderado de las operaciones del material
-        const costPerKg = e.kg > 0 ? e.kpis.economic_impact / e.kg : 0;
+        // Precio medio de las operaciones que sí tienen precio; sin precio la celda queda vacía (no $0)
+        const conPrecio = e.cantidadConPrecio ?? e.kg;
+        const costPerKg = conPrecio > 0 ? (e.kpis.economic_impact / conPrecio).toFixed(2) : "";
         return [
           csvEscape(e.material.name), e.material.code, csvEscape(e.material.family),
           isBattery ? "pza" : "kg",
           e.kg.toFixed(2),
           isBattery ? "" : (e.kpis.yield_applied * 100).toFixed(2),
           isBattery ? "" : e.kpis.kg_netos.toFixed(2),
-          Number(costPerKg).toFixed(2), e.kpis.economic_impact.toFixed(2),
+          costPerKg, e.kpis.economic_impact.toFixed(2),
           envCell(e.kpis.uses_co2, e.kpis.co2),
           envCell(e.kpis.uses_energia, e.kpis.energia),
           envCell(e.kpis.uses_agua, e.kpis.agua),

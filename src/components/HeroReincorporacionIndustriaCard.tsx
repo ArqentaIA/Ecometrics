@@ -163,7 +163,7 @@ const HeroReincorporacionIndustriaCard = ({
           <div className="flex items-center gap-2 mb-1">
             <span className="text-lg">🏭</span>
             <h3 className="font-heading font-bold text-[15px] tracking-tight text-foreground uppercase leading-tight">
-              Total de materias primas reincorporadas a la industria
+              Total estimado de materias primas recuperadas
             </h3>
           </div>
           <p className="text-[10px] text-muted-foreground mb-5 leading-relaxed">
@@ -292,7 +292,7 @@ const HeroReincorporacionIndustriaCard = ({
                   </p>
                   <div className="space-y-0.5 text-[10px]">
                     <div className="flex justify-between gap-4">
-                      <span className="text-muted-foreground">Kg reincorporados</span>
+                      <span className="text-muted-foreground">Kg netos estimados</span>
                       <span className="font-bold text-foreground">{tooltipData.value.toLocaleString("es-MX", { maximumFractionDigits: 0 })}</span>
                     </div>
                     <div className="flex justify-between gap-4">
@@ -334,7 +334,7 @@ const HeroReincorporacionIndustriaCard = ({
           </div>
 
           <p className="text-[9px] text-muted-foreground text-center mt-2 leading-tight">
-            kg reincorporados / kg capturados
+            kg netos estimados / kg capturados
           </p>
         </div>
       </div>
@@ -350,7 +350,7 @@ const HeroReincorporacionIndustriaCard = ({
             },
             {
               icon: "🏭",
-              label: "Materia prima reincorporada",
+              label: "Materia prima recuperada (estimada)",
               value: totalReincorporado.toLocaleString("es-MX", { maximumFractionDigits: 0 }) + " kg",
             },
             {

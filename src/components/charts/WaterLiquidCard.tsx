@@ -189,7 +189,7 @@ const WaterLiquidCard = ({
       {value > 0 && (
         <div className="w-full rounded-lg p-2.5 mb-2" style={{ background: "hsl(199 89% 48% / 0.06)" }}>
           <p className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider mb-1.5">
-            Equivalente hídrico
+            Equivalencia aproximada de referencia
           </p>
           <div className="grid grid-cols-2 gap-2">
             <div className="text-center rounded-md p-1.5 transition-all duration-200 hover:bg-sky-100/70 hover:shadow-md hover:scale-105 cursor-default">
