@@ -33,6 +33,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           catalog_material_code?: string | null
           converted_to_catalog?: boolean
@@ -85,6 +86,7 @@ export type Database = {
           user_id: string
           user_role: string | null
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string
@@ -131,6 +133,7 @@ export type Database = {
           tipo: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           contacto?: string | null
@@ -217,6 +220,7 @@ export type Database = {
           year: number
           yield_applied: number | null
         }
+        ComputedFields: never
         Insert: {
           anulado_at?: string | null
           anulado_motivo?: string | null
@@ -363,6 +367,7 @@ export type Database = {
           yield_min: number
           yield_source: string
         }
+        ComputedFields: never
         Insert: {
           category_id?: string | null
           code: string
@@ -443,6 +448,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -479,6 +485,7 @@ export type Database = {
           notas: string | null
           version: number
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           created_at?: string
@@ -519,6 +526,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company?: string
           created_at?: string
@@ -547,6 +555,7 @@ export type Database = {
           pin: string
           token: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           cliente: string
@@ -590,11 +599,12 @@ export type Database = {
           hash_sha256: string
           hash_version: number
           id: string
-          parametros_json: Json
+          parametros_json: NonNullable<Json>
           tipo_reporte: string
           total_registros: number
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           contenido_canonico?: string | null
           created_at?: string
@@ -605,7 +615,7 @@ export type Database = {
           hash_sha256: string
           hash_version?: number
           id?: string
-          parametros_json?: Json
+          parametros_json?: NonNullable<Json>
           tipo_reporte?: string
           total_registros?: number
           usuario_id: string
@@ -620,7 +630,7 @@ export type Database = {
           hash_sha256?: string
           hash_version?: number
           id?: string
-          parametros_json?: Json
+          parametros_json?: NonNullable<Json>
           tipo_reporte?: string
           total_registros?: number
           usuario_id?: string
@@ -634,6 +644,7 @@ export type Database = {
           id: string
           reporte_id: string
         }
+        ComputedFields: never
         Insert: {
           cliente_id: string
           created_at?: string
@@ -672,6 +683,7 @@ export type Database = {
           updated_by: string | null
           value: string
         }
+        ComputedFields: never
         Insert: {
           description?: string | null
           id?: string
@@ -715,6 +727,7 @@ export type Database = {
           uses_energia: boolean
           valid_until: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_for_temp_use?: boolean
           category?: string | null
@@ -779,6 +792,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
@@ -799,6 +813,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cliente_id: string
           created_at?: string
@@ -828,7 +843,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      check_token_expiry: { Args: never; Returns: number }
+      check_token_expiry: { Args: Record<PropertyKey, never>; Returns: number }
       get_confirmed_captures_summary: {
         Args: { _token: string; _year: number }
         Returns: {
