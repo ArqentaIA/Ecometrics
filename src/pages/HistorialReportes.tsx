@@ -65,7 +65,7 @@ const HistorialReportes = () => {
   const destinatario = (p: any): string =>
     p?.destinatario?.empresa || p?.recipient?.company || p?.cliente || "—";
   /** Solo los reportes visuales que guardaron su contenido pueden abrirse de nuevo */
-  const sePuedeAbrir = (r: ReporteRow) => r.tipo_reporte === "reporte_visual" && (r.hash_version ?? 1) >= 2;
+  const sePuedeAbrir = (r: ReporteRow) => (r.tipo_reporte === "reporte_visual" || r.tipo_reporte === "resumen_ejecutivo") && (r.hash_version ?? 1) >= 2;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -94,6 +94,7 @@ const HistorialReportes = () => {
     interno: "Interno / Operativo",
     dashboard_export: "Exportación CSV",
     reporte_visual: "Reporte visual",
+    resumen_ejecutivo: "Resumen ejecutivo",
   };
   const periodo = (p: any) => {
     const y = p?.year ?? p?.dashYear;

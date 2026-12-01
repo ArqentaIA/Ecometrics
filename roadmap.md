@@ -28,3 +28,8 @@ Alcance: recorrido Acceso → Captura → Registros → Dashboard → Reportes. 
 ## Trasladar tabla a Registros
 - [x] Mover detalle por material y exportación del Dashboard a Registros; conservar vista por operación y filtros.
 - [x] 26 pruebas pasan; tabla comprobada en 1236 y 390 px con datos aislados, sin errores ni escrituras. Validación de Registros con sesión real pendiente por falta de acceso automático.
+
+## Vista ejecutiva por cliente
+- [x] Pantalla nueva «Vista ejecutiva» (solo Administrador y Dirección) con selección de cliente y los 5 puntos: identificación, resultados, evolución, conclusión y evidencia.
+- [x] Botón para generar el reporte del cliente, personalizando período y materiales, secciones, conclusión y destinatario; el reporte emitido se abre de nuevo desde Reportes.
+- [x] 32 pruebas pasan; pantalla, personalización, emisión simulada y PDF comprobados en 1280 y 390 px con datos de ejemplo, sin escrituras reales. Validación con cuenta real y reapertura desde Reportes en pantalla pendientes.

@@ -12,6 +12,8 @@ import {
 import { sha256Hex } from "@/lib/reportCertification";
 import { downloadReportPdf } from "@/lib/reportPdf";
 import type { CatalogMaterial } from "@/lib/calculationEngine";
+import ExecutiveReportDoc from "@/components/ejecutiva/ExecutiveReportDoc";
+import { EXEC_REPORT_TYPE, executiveFromReportContent } from "@/lib/executiveSummary";
 
 const MONTH_LABELS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const MONTH_SHORT = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -85,6 +87,14 @@ const ReportReopenModal = ({ folio, onClose }: Props) => {
     };
   }, [data, catalog]);
 
+  /** Resumen ejecutivo emitido: se reconstruye solo desde su contenido registrado */
+  const ejecutivo = useMemo(() => {
+    if (!data?.contenido || data.reporte.tipo_reporte !== EXEC_REPORT_TYPE) return null;
+    const names: Record<string, string> = {};
+    catalog.forEach(m => { names[m.code] = m.name; });
+    return executiveFromReportContent(data.contenido, names);
+  }, [data, catalog]);
+
   const descargar = async () => {
     if (!reportRef.current) return;
     setDownloading(true);
@@ -127,6 +137,9 @@ const ReportReopenModal = ({ folio, onClose }: Props) => {
                   : "El contenido registrado no coincide con la huella del reporte. No utilice esta copia."}
               </p>
               <div className="border border-border rounded-lg overflow-auto max-h-[70vh] bg-white">
+                {ejecutivo ? (
+                  <ExecutiveReportDoc ref={reportRef} {...ejecutivo} cert={view.cert} />
+                ) : (
                 <ReportView
                   ref={reportRef}
                   clientType={view.clientType}
@@ -139,6 +152,7 @@ const ReportReopenModal = ({ folio, onClose }: Props) => {
                   breakdown={view.breakdown}
                   filtersLabel={view.filtersLabel}
                 />
+                )}
               </div>
               <p className="irm-note text-center mt-3">
                 Abrir un reporte no lo vuelve a emitir: conserva su folio, fecha y huella. Los nombres de materiales y clientes son los vigentes.

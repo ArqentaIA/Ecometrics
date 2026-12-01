@@ -20,3 +20,5 @@
 - Material display tones cycle by visible row index through `materialToneClass` and global CSS tokens, independently of status. Why: consecutive boxes and rows have distinct tones without altering saved data.
 
 - The material summary and its certified CSV export live in Registros and use the same filtered calculated operations as the records list. Why: moving the detail view must not introduce a second dataset or change historical calculations.
+- The per-client executive view (`/vista-ejecutiva`, global roles only) and its report derive everything from `buildExecutiveSummary` in `src/lib/executiveSummary.ts`, rendered by `ExecutiveContent` on screen and in `ExecutiveReportDoc`. Why: the screen, the PDF and a reopened report must read the same.
+- An executive report is emitted as `tipo_reporte = "resumen_ejecutivo"`; its sections, conclusion text, recipient and previous-period totals are stored inside the certified content and reopened via `executiveFromReportContent`. Why: personalised text and comparisons must be covered by the hash and not depend on live data.
