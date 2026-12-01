@@ -214,27 +214,6 @@ const Dashboard = () => {
           </div>
         </div>
 
-        <div className="flex-1 min-w-[260px] flex flex-col justify-center px-2">
-          <h2 className="font-heading text-lg font-bold tracking-tight">📊 Indicadores Clave de Impacto</h2>
-          <p className="text-[11px] text-muted-foreground italic mt-0.5">
-            Valores estimados sobre capturas confirmadas, con el rendimiento y los factores aplicados a cada operación (EPA WARM v16 / GHG Protocol).
-            Periodo: {periodLabel} · Cliente: {clienteFilter ? nombreCliente(clienteFilter) : "Todos los clientes"}.
-          </p>
-          <p className="text-[11px] mt-0.5" role="status">
-            {queryError
-              ? <span className="text-destructive font-medium">Error de consulta: {queryError}. {hasLoaded ? "Se muestran los últimos datos obtenidos." : "No hay cifras que mostrar."}</span>
-              : !hasLoaded
-                ? <span className="text-muted-foreground">Cargando datos… las cifras aún no están disponibles.</span>
-                : totalConfirmedRecords === 0
-                  ? <span className="text-muted-foreground">Sin registros confirmados en este periodo.</span>
-                  : <span className="text-muted-foreground">
-                      {totalConfirmedRecords} operaciones · {distinctMaterialsCount} materiales en el filtro activo
-                      {totals.piezas > 0 ? ` · ${totals.piezas.toLocaleString("es-MX")} piezas (no suman kg)` : ""}
-                      {lastOperationAt ? ` · Última operación registrada: ${lastOperationAt.toLocaleString("es-MX")}` : ""}
-                    </span>}
-          </p>
-        </div>
-
         <div className="flex gap-1.5">
           <button onClick={handleRefresh} disabled={refreshing} className="win-btn-standard text-xs">
             {refreshing ? <span className="inline-block w-3.5 h-3.5 border-2 border-foreground border-t-transparent rounded-full animate-spin-slow" /> : "🔄"} Actualizar Datos
@@ -410,6 +389,27 @@ const Dashboard = () => {
         <p className="text-[11px] text-muted-foreground mt-4 px-1 border-l-2 border-primary/40 pl-3">
           📐 Peso neto estimado = peso bruto × rendimiento aplicado. Merma estimada = peso bruto − peso neto. Las piezas se presentan aparte y no suman kg. Solo capturas confirmadas.
         </p>
+      </section>
+
+      <section className="max-w-7xl mx-auto px-5 mb-6">
+          <h2 className="font-heading text-lg font-bold tracking-tight">📊 Indicadores Clave de Impacto</h2>
+          <p className="text-[11px] text-muted-foreground italic mt-0.5">
+            Valores estimados sobre capturas confirmadas, con el rendimiento y los factores aplicados a cada operación (EPA WARM v16 / GHG Protocol).
+            Periodo: {periodLabel} · Cliente: {clienteFilter ? nombreCliente(clienteFilter) : "Todos los clientes"}.
+          </p>
+          <p className="text-[11px] mt-0.5" role="status">
+            {queryError
+              ? <span className="text-destructive font-medium">Error de consulta: {queryError}. {hasLoaded ? "Se muestran los últimos datos obtenidos." : "No hay cifras que mostrar."}</span>
+              : !hasLoaded
+                ? <span className="text-muted-foreground">Cargando datos… las cifras aún no están disponibles.</span>
+                : totalConfirmedRecords === 0
+                  ? <span className="text-muted-foreground">Sin registros confirmados en este periodo.</span>
+                  : <span className="text-muted-foreground">
+                      {totalConfirmedRecords} operaciones · {distinctMaterialsCount} materiales en el filtro activo
+                      {totals.piezas > 0 ? ` · ${totals.piezas.toLocaleString("es-MX")} piezas (no suman kg)` : ""}
+                      {lastOperationAt ? ` · Última operación registrada: ${lastOperationAt.toLocaleString("es-MX")}` : ""}
+                    </span>}
+          </p>
       </section>
 
       {/* Methodology disclaimer */}
