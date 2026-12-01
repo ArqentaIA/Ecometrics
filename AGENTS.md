@@ -18,3 +18,5 @@
 - Global tokens retain the pre-redesign light appearance; logo plates and reports remain light. Why: reverting appearance must not hide logos or affect printable documents.
 - Dashboard and public links reuse the original custom chart components while obtaining values from the current capture aggregation hooks. Why: restoring charts must not restore obsolete calculation paths.
 - Material display tones cycle by visible row index through `materialToneClass` and global CSS tokens, independently of status. Why: consecutive boxes and rows have distinct tones without altering saved data.
+
+- The material summary and its certified CSV export live in Registros and use the same filtered calculated operations as the records list. Why: moving the detail view must not introduce a second dataset or change historical calculations.

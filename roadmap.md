@@ -24,3 +24,7 @@ Alcance: recorrido Acceso → Captura → Registros → Dashboard → Reportes. 
 - [ ] Triggers de la Fase 2 (cliente obligatorio / inmutable) siguen sin aplicarse
 - [ ] Edición de cantidades de una operación ya guardada (hoy: anular y volver a capturar)
 - [ ] Revisar etiquetas de variación porcentual y participaciones (periodos y denominadores)
+
+## Trasladar tabla a Registros
+- [x] Mover detalle por material y exportación del Dashboard a Registros; conservar vista por operación y filtros.
+- [x] 26 pruebas pasan; tabla comprobada en 1236 y 390 px con datos aislados, sin errores ni escrituras. Validación de Registros con sesión real pendiente por falta de acceso automático.

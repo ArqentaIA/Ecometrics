@@ -13,7 +13,10 @@ import logoImrGris from "@/assets/logo-imr-gris.png";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
-import { kgToTon } from "@/lib/captureCalc";
+import MaterialDetailTable from "@/components/registros/MaterialDetailTable";
+import { buildMaterialEntries } from "@/lib/materialEntries";
+import { SIN_CLIENTE_ID } from "@/lib/reportBreakdown";
+import { aggregate, kgToTon } from "@/lib/captureCalc";
 import Navigation from "@/components/Navigation";
 import { toast } from "@/hooks/use-toast";
 import { formatKPI } from "@/lib/calculationEngine";
@@ -31,7 +34,7 @@ const SIN_CLIENTE = "sin";
 const POR_PAGINA = 25;
 
 const Registros = () => {
-  const { user, catalog, userRole } = useEcoMetrics();
+  const { user, catalog, userRole, versionedFactors } = useEcoMetrics();
   const {
     operaciones, loading, loaded, error, undoStack, lastQueryAt,
     cargarRegistros, anularRegistro, recuperarRegistro, confirmarRegistro,
@@ -55,6 +58,7 @@ const Registros = () => {
       if (key !== "p") next.delete("p");
       return next;
     }, { replace: true });
+  const [vista, setVista] = useState<"material" | "operacion">("material");
   const [detalleId, setDetalleId] = useState<string | null>(null);
   const { clientes } = useClientes(!!user);
   const nombreCliente = useCallback(
@@ -86,6 +90,9 @@ const Registros = () => {
         .some(v => (v ?? "").toLowerCase().includes(texto));
     });
   }, [operaciones, mes, cliente, q, nombreCliente]);
+  const capturasDetalle = useMemo(() => coincidentes.filter(o => estadoDe(o.facts) === "confirmado"), [coincidentes]);
+  const totalesDetalle = useMemo(() => aggregate(capturasDetalle), [capturasDetalle]);
+  const materialesDetalle = useMemo(() => buildMaterialEntries(capturasDetalle, catalog, versionedFactors), [capturasDetalle, catalog, versionedFactors]);
   const conteo = useMemo(() => {
     const c: Record<EstadoRegistro, number> = { confirmado: 0, pendiente: 0, anulado: 0 };
     coincidentes.forEach(o => { c[estadoDe(o.facts)] += 1; });
@@ -197,14 +204,14 @@ const Registros = () => {
                 ↩ Deshacer ({undoStack.length})
               </Button>
             )}
-            <select
+            {vista === "operacion" && <select
               value={estado}
               onChange={e => setParam("estado", e.target.value === "confirmado" ? "" : e.target.value)}
               className="h-9 rounded-md border border-input bg-background px-3 text-sm"
               aria-label="Estado de las operaciones"
             >
               {ESTADOS.map(o => <option key={o.value} value={o.value}>{o.label} ({conteo[o.value]})</option>)}
-            </select>
+            </select>}
             <select
               value={dashYear}
               onChange={e => setParam("anio", e.target.value)}
@@ -262,6 +269,17 @@ const Registros = () => {
           </div>
         )}
 
+        <div className="flex flex-wrap gap-2" aria-label="Vista de registros">
+          <Button variant={vista === "material" ? "default" : "outline"} aria-pressed={vista === "material"} onClick={() => setVista("material")}>Por material</Button>
+          <Button variant={vista === "operacion" ? "default" : "outline"} aria-pressed={vista === "operacion"} onClick={() => setVista("operacion")}>Por operación</Button>
+        </div>
+        {vista === "material" && <MaterialDetailTable
+          materialEntries={materialesDetalle} confirmedCaptures={capturasDetalle} totals={totalesDetalle}
+          dashYear={dashYear} selectedMonths={mes ? [Number(mes)] : null}
+          clienteFilter={cliente === SIN_CLIENTE ? SIN_CLIENTE_ID : cliente || null}
+          loaded={loaded} error={error}
+        />}
+        {vista === "operacion" && <>
         {/* Table */}
         <Card>
           <CardContent className="p-0">
@@ -382,6 +400,7 @@ const Registros = () => {
           <span className="text-sm">Página {pagina} de {paginas}</span>
           <Button variant="outline" size="sm" disabled={pagina >= paginas} onClick={() => setParam("p", String(pagina + 1))}>Siguiente</Button>
         </div>}
+        </>}
       </div>
     </div>
   );
